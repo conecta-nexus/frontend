@@ -72,9 +72,9 @@ function countByStatus(status: ChallengeStatus): number {
 
 const metrics = computed(() => [
   {
-    status: 'DRAFT' as const,
-    label: 'Borradores',
-    value: countByStatus('DRAFT'),
+    status: 'ALL' as const,
+    label: 'Retos totales',
+    value: portfolio.value.length,
     classes: 'bg-slate-100 dark:bg-slate-900/60',
   },
   {
@@ -166,14 +166,18 @@ async function publishChallenge(challenge: CompanyChallenge) {
   }
 }
 
+function viewChallenge(challenge: CompanyChallenge) {
+  router.push(`/challenges/${challenge.id}`)
+}
+
 function editChallenge(challenge: CompanyChallenge) {
   router.push(`/challenges/${challenge.id}/edit`)
 }
 
 function manageFiles(challenge: CompanyChallenge) {
   router.push({
-    path: `/challenges/${challenge.id}`,
-    query: { tab: 'files' },
+    path: `/challenges/${challenge.id}/edit`,
+    query: { section: 'files' },
   })
 }
 
@@ -201,12 +205,6 @@ function handleChallengeClosed(challenge: CompanyChallenge) {
   }
 
   dismissClosureModal()
-  toast.add({
-    title: 'Reto cerrado',
-    description: `${challenge.title} fue retirado del catálogo público.`,
-    color: 'success',
-    icon: 'i-lucide-check-circle',
-  })
 }
 
 onMounted(() => {
@@ -344,6 +342,7 @@ onMounted(() => {
           v-else-if="!pageError && !error"
           :challenges="filteredChallenges"
           :publishing-id="publishingId"
+          @view="viewChallenge"
           @edit="editChallenge"
           @publish="publishChallenge"
           @manage-files="manageFiles"

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { reactive, ref } from 'vue'
-import ChallengeDetailPage from '~/pages/challenges/[id].vue'
+import ChallengeDetailPage from '~/pages/challenges/[id]/index.vue'
 import type { PublicChallengeDetail } from '~/types/challenge'
 import { formatApplicationError } from '~/composables/useApplications'
 import SafeRichTextContent from '~/components/challenges/SafeRichTextContent.vue'
@@ -20,6 +20,7 @@ const user = ref<{ id: string, email: string, role: 'STUDENT' | 'COMPANY' | 'ADM
 const accessToken = ref<string | null>(null)
 const refreshToken = ref<string | null>(null)
 const studentProfile = ref<{ user_id: string, current_semester: number } | null>(null)
+const companyProfile = ref<{ id: string, user_id: string } | null>(null)
 const consent = ref<{ user_id: string, is_accepted: boolean } | null>(null)
 const studentId = '11111111-1111-4111-8111-111111111111'
 const otherStudentId = '22222222-2222-4222-8222-222222222222'
@@ -50,6 +51,7 @@ vi.mock('~/composables/useAuth', () => ({
     accessToken,
     refreshToken,
     studentProfile,
+    companyProfile,
     consent,
     initSession,
     fetchProfile,
@@ -195,6 +197,7 @@ describe('Public challenge detail page redesign', () => {
     accessToken.value = null
     refreshToken.value = null
     studentProfile.value = null
+    companyProfile.value = null
     consent.value = null
 
     getCatalogChallenge.mockReset().mockResolvedValue({ ...challenge })
@@ -348,24 +351,43 @@ describe('Public challenge detail page redesign', () => {
     })
   })
 
-  it('disables application CTA for company accounts with the required Spanish tooltip and blocks clicks', async () => {
+  it('shows company management actions for the owner and removes the complete student flow', async () => {
     isAuthenticated.value = true
     userRole.value = 'COMPANY'
     user.value = { id: otherStudentId, email: 'company@example.test', role: 'COMPANY' }
     accessToken.value = 'synthetic-company-session'
+    companyProfile.value = { id: 'company-1', user_id: otherStudentId }
     const wrapper = createWrapper()
     await flushPromises()
 
-    const applyButton = wrapper.get('[data-testid="apply-challenge"]')
-    expect(applyButton.attributes('disabled')).toBeDefined()
-    expect(applyButton.attributes('title')).toBe('Solo los estudiantes pueden postularse a los retos.')
-    expect(wrapper.get('[data-testid="company-cta-tooltip"]').text()).toBe(
-      'Solo los estudiantes pueden postularse a los retos.',
+    expect(wrapper.get('[data-testid="company-management-card"]').text()).toContain('Administra este reto')
+    expect(wrapper.get('[data-testid="edit-owned-challenge"]').attributes('data-to')).toBe(
+      '/challenges/challenge-1/edit',
     )
-
-    await applyButton.trigger('click')
+    expect(wrapper.get('[data-testid="manage-company-challenges"]').attributes('data-to')).toBe(
+      '/challenges/manage',
+    )
+    expect(wrapper.get('[data-testid="back-to-catalog-link"]').text()).toContain('Volver a la gestión de retos')
+    expect(wrapper.find('[data-testid="apply-challenge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="apply-challenge-mobile"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="law-1581-privacy-card"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="application-modal"]').exists()).toBe(false)
     expect(routerPush).not.toHaveBeenCalled()
     expect(apiFetch).not.toHaveBeenCalled()
+  })
+
+  it('does not offer editing when a company views a challenge owned by another organization', async () => {
+    isAuthenticated.value = true
+    userRole.value = 'COMPANY'
+    user.value = { id: otherStudentId, email: 'company@example.test', role: 'COMPANY' }
+    accessToken.value = 'synthetic-company-session'
+    companyProfile.value = { id: 'another-company', user_id: otherStudentId }
+    const wrapper = createWrapper()
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="company-management-card"]').text()).toContain('otra organización')
+    expect(wrapper.find('[data-testid="edit-owned-challenge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="apply-challenge"]').exists()).toBe(false)
   })
 
   it('blocks ineligible students (semester < 6 or missing consent) with clear guidance', async () => {
@@ -621,13 +643,13 @@ describe('Public challenge detail page redesign', () => {
     await flushPromises()
     expect(wrapper.get('[data-testid="apply-challenge"]').attributes('disabled')).toBeDefined()
 
-    // ADMIN role is blocked cleanly
+    // ADMIN role receives neither student nor company actions
     userRole.value = 'ADMIN'
     user.value = { id: 'admin-1', email: 'admin@ufps.edu.co', role: 'ADMIN' }
     await flushPromises()
-    expect(wrapper.get('[data-testid="apply-challenge"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-testid="company-cta-tooltip"]').text()).toBe(
-      'Solo los estudiantes pueden postularse a los retos.',
+    expect(wrapper.find('[data-testid="apply-challenge"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="restricted-role-card"]').text()).toContain(
+      'únicamente para cuentas estudiantiles',
     )
   })
 
@@ -716,7 +738,6 @@ describe('Public challenge detail page redesign', () => {
   })
 
   it.each([
-    ['los permisos cambian a empresa', () => { userRole.value = 'COMPANY' }],
     ['se retira el consentimiento', () => { consent.value = { user_id: studentId, is_accepted: false } }],
     ['cambia el semestre', () => { studentProfile.value = { user_id: studentId, current_semester: 11 } }],
     ['se carga el perfil de otra persona', () => { studentProfile.value = { user_id: otherStudentId, current_semester: 8 } }],
@@ -734,6 +755,25 @@ describe('Public challenge detail page redesign', () => {
     expect(apiFetch).not.toHaveBeenCalled()
     expect(wrapper.get('[data-testid="submit-application-btn"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="application-submit-error"]').text()).toContain('Tu elegibilidad cambió')
+  })
+
+  it('closes an open student form immediately when the account changes to company', async () => {
+    authenticateStudent()
+    const wrapper = createWrapper()
+    await flushPromises()
+    await wrapper.get('[data-testid="apply-challenge"]').trigger('click')
+    expect(wrapper.find('[data-testid="application-modal"]').exists()).toBe(true)
+
+    userRole.value = 'COMPANY'
+    companyProfile.value = { id: 'company-1', user_id: studentId }
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="application-modal"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="apply-challenge"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="company-management-card"]').text()).toContain(
+      'Administra este reto',
+    )
+    expect(apiFetch).not.toHaveBeenCalled()
   })
 
   it('rejects apparent sessions that lack the authenticated user UUID', async () => {

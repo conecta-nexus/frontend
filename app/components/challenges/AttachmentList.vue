@@ -4,10 +4,15 @@ import { useChallenges } from '~/composables/useChallenges'
 import type { ChallengeAttachment } from '~/types/challenge'
 import { extractApiErrorMessage } from '~/utils/errors'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   attachments: ChallengeAttachment[]
-  canDelete: boolean
-}>()
+  challengeId?: string
+  isOwner?: boolean
+  canDelete?: boolean
+}>(), {
+  challengeId: '',
+  canDelete: false,
+})
 
 const emit = defineEmits<{
   deleted: [attachmentId: string]
@@ -31,6 +36,13 @@ watch(
 )
 
 const hasAttachments = computed(() => visibleAttachments.value.length > 0)
+const canManageDeletion = computed(
+  () => props.isOwner ?? props.canDelete,
+)
+
+function resolveChallengeId(attachment: ChallengeAttachment): string {
+  return props.challengeId || attachment.challenge_id
+}
 
 function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
@@ -66,7 +78,7 @@ async function handleDownload(attachment: ChallengeAttachment) {
     let downloadUrl = attachment.download_url
     if (!downloadUrl) {
       const response = await getAttachmentDownloadUrl(
-        attachment.challenge_id,
+        resolveChallengeId(attachment),
         attachment.id,
       )
       downloadUrl = response.download_url
@@ -112,7 +124,7 @@ async function confirmDeletion() {
 
   deletingId.value = attachment.id
   try {
-    await deleteAttachment(attachment.challenge_id, attachment.id)
+    await deleteAttachment(resolveChallengeId(attachment), attachment.id)
     visibleAttachments.value = visibleAttachments.value.filter(
       item => item.id !== attachment.id,
     )
@@ -255,7 +267,7 @@ async function confirmDeletion() {
           </button>
 
           <button
-            v-if="canDelete"
+            v-if="canManageDeletion"
             type="button"
             class="inline-flex min-h-10 items-center justify-center rounded-xl border-2 border-institutional-700 bg-institutional-50 px-3 py-2 text-xs font-black text-institutional-700 transition-colors hover:bg-institutional-100 disabled:cursor-wait disabled:opacity-60 dark:border-institutional-500 dark:bg-institutional-950/40 dark:text-institutional-300"
             :disabled="deletingId === attachment.id"
@@ -274,10 +286,10 @@ async function confirmDeletion() {
       role="status"
     >
       <p class="font-black text-text-main">
-        No hay archivos adjuntos
+        No hay archivos técnicos cargados todavía
       </p>
       <p class="mt-1 text-sm text-text-muted">
-        Los recursos técnicos del reto aparecerán aquí.
+        Los recursos técnicos del reto aparecerán aquí cuando estén disponibles.
       </p>
     </div>
 

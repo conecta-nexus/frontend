@@ -16,11 +16,11 @@ const uploadedAttachment: ChallengeAttachment = {
   created_at: '2026-11-12T12:00:00Z',
 }
 
-function createWrapper(readonly = false) {
+function createWrapper(disabled = false) {
   return mount(AttachmentUploader, {
     props: {
       challengeId: 'challenge-1',
-      readonly,
+      disabled,
     },
   })
 }
@@ -55,8 +55,8 @@ describe('AttachmentUploader', () => {
     const wrapper = createWrapper()
     const input = wrapper.get('input[type="file"]')
 
-    expect(input.attributes('accept')).toBe('.pdf,.png,.jpg,.jpeg,.webp')
-    expect(wrapper.text()).toContain('PDF, PNG, JPG, JPEG o WEBP')
+    expect(input.attributes('accept')).toBe('.pdf,.png,.jpg,.jpeg')
+    expect(wrapper.text()).toContain('PDF, PNG, JPG o JPEG')
     expect(wrapper.text()).toContain('Máximo 10 MB')
   })
 
@@ -71,6 +71,12 @@ describe('AttachmentUploader', () => {
     await selectFile(wrapper, oversizedFile)
 
     expect(uploadAttachment).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      'El archivo supera el límite máximo de 10 MB.',
+    )
+    expect(wrapper.emitted('error')).toEqual([
+      ['El archivo supera el límite máximo de 10 MB.'],
+    ])
     expect(addToast).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Archivo no válido',
       description: 'El archivo supera el límite máximo de 10 MB.',
@@ -89,7 +95,7 @@ describe('AttachmentUploader', () => {
     expect(uploadAttachment).not.toHaveBeenCalled()
     expect(addToast).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Archivo no válido',
-      description: 'Formato no permitido. Usa PDF, PNG, JPG, JPEG o WEBP.',
+      description: 'Formato no permitido. Usa PDF, PNG, JPG o JPEG.',
       color: 'error',
     }))
   })
@@ -115,12 +121,15 @@ describe('AttachmentUploader', () => {
     await flushPromises()
 
     expect(wrapper.emitted('uploaded')).toEqual([[uploadedAttachment]])
+    expect(wrapper.get('[role="status"]').text()).toContain(
+      'Archivo cargado correctamente',
+    )
     expect(addToast).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Archivo cargado',
       color: 'success',
     }))
 
-    await vi.advanceTimersByTimeAsync(350)
+    await vi.advanceTimersByTimeAsync(900)
     expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
   })
 
@@ -140,11 +149,12 @@ describe('AttachmentUploader', () => {
       color: 'error',
     }))
     expect(wrapper.emitted('uploaded')).toBeUndefined()
+    expect(wrapper.emitted('error')).toEqual([['Network unavailable']])
 
     await vi.advanceTimersByTimeAsync(350)
   })
 
-  it('disables file selection and drop interaction in readonly mode', async () => {
+  it('disables file selection and drop interaction when disabled', async () => {
     const wrapper = createWrapper(true)
     const input = wrapper.get('input[type="file"]')
     const dropZone = wrapper.get('[role="button"]')

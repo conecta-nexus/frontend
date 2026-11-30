@@ -107,10 +107,11 @@ const NuxtLinkStub = {
 const CompanyChallengeTableStub = {
   name: 'CompanyChallengeTable',
   props: ['challenges', 'publishingId'],
-  emits: ['edit', 'publish', 'manageFiles', 'close'],
+  emits: ['view', 'edit', 'publish', 'manageFiles', 'close'],
   template: `
     <div data-testid="company-table">
       <span data-testid="visible-count">{{ challenges.length }}</span>
+      <button data-testid="view" @click="$emit('view', challenges[0])">View</button>
       <button data-testid="edit" @click="$emit('edit', challenges[0])">Edit</button>
       <button data-testid="publish" @click="$emit('publish', challenges[0])">Publish</button>
       <button data-testid="files" @click="$emit('manageFiles', challenges[0])">Files</button>
@@ -183,7 +184,7 @@ describe('Company challenge management page', () => {
     await flushPromises()
 
     expect(fetchCompanyChallenges).toHaveBeenCalledWith({ page: 1, limit: 100 })
-    expect(wrapper.get('[aria-label="Filtrar por Borradores"]').text()).toContain('1')
+    expect(wrapper.get('[aria-label="Filtrar por Retos totales"]').text()).toContain('4')
     expect(wrapper.get('[aria-label="Filtrar por Abiertos"]').text()).toContain('1')
     expect(wrapper.get('[aria-label="Filtrar por En progreso"]').text()).toContain('1')
     expect(wrapper.get('[aria-label="Filtrar por Cerrados"]').text()).toContain('1')
@@ -218,17 +219,20 @@ describe('Company challenge management page', () => {
     expect(wrapper.get('[aria-label="Filtrar por Abiertos"]').text()).toContain('2')
   })
 
-  it('routes edit, file management, and closure actions', async () => {
+  it('routes view, edit, file management, and closure actions', async () => {
     const wrapper = createWrapper()
     await flushPromises()
+
+    await wrapper.get('[data-testid="view"]').trigger('click')
+    expect(routerPush).toHaveBeenCalledWith('/challenges/draft-1')
 
     await wrapper.get('[data-testid="edit"]').trigger('click')
     expect(routerPush).toHaveBeenCalledWith('/challenges/draft-1/edit')
 
     await wrapper.get('[data-testid="files"]').trigger('click')
     expect(routerPush).toHaveBeenCalledWith({
-      path: '/challenges/draft-1',
-      query: { tab: 'files' },
+      path: '/challenges/draft-1/edit',
+      query: { section: 'files' },
     })
 
     await wrapper.get('[data-testid="close"]').trigger('click')
@@ -252,10 +256,6 @@ describe('Company challenge management page', () => {
     await flushPromises()
 
     expect(routerReplace).toHaveBeenCalledWith({ query: {} })
-    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({
-      title: 'Reto cerrado',
-      color: 'success',
-    }))
     expect(wrapper.get('[aria-label="Filtrar por Abiertos"]').text()).toContain('0')
     expect(wrapper.get('[aria-label="Filtrar por Cerrados"]').text()).toContain('2')
   })

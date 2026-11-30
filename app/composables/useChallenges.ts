@@ -349,12 +349,17 @@ export function useChallenges() {
     loading.value = true
     error.value = null
     try {
-      return await apiFetch<AttachmentDownloadResponse>(
-        `/challenges/${challengeId}/attachments/${attachmentId}/download`,
+      const attachments = await apiFetch<Array<AttachmentDownloadResponse & { id: string }>>(
+        `/challenges/${challengeId}/attachments`,
         {
           method: 'GET',
         },
       )
+      const attachment = attachments.find(item => item.id === attachmentId)
+      if (!attachment) {
+        throw new Error('El archivo ya no se encuentra asociado al reto.')
+      }
+      return attachment
     } catch (err: unknown) {
       const fetchError = err as { data?: { detail?: string }; message?: string }
       error.value = fetchError?.data?.detail || fetchError?.message || 'Failed to generate download URL'

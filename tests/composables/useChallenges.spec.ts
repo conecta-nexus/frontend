@@ -97,4 +97,36 @@ describe('useChallenges public catalog', () => {
     await expect(fetchCatalog({ q: 'Unknown' })).resolves.toEqual(response)
     expect(catalog.value?.empty_state).toEqual(response.empty_state)
   })
+
+  it('obtains an owner attachment signed URL from the backend list contract', async () => {
+    apiFetch.mockResolvedValueOnce([
+      {
+        id: 'attachment-1',
+        download_url: 'http://localhost:9100/signed/first',
+      },
+      {
+        id: 'attachment-2',
+        download_url: 'http://localhost:9100/signed/second',
+      },
+    ])
+
+    const { getAttachmentDownloadUrl } = useChallenges()
+    const result = await getAttachmentDownloadUrl('challenge-1', 'attachment-2')
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/challenges/challenge-1/attachments',
+      { method: 'GET' },
+    )
+    expect(result.download_url).toBe('http://localhost:9100/signed/second')
+  })
+
+  it('reports a stale owner attachment when it is absent from the backend list', async () => {
+    apiFetch.mockResolvedValueOnce([])
+
+    const { getAttachmentDownloadUrl } = useChallenges()
+
+    await expect(
+      getAttachmentDownloadUrl('challenge-1', 'missing-attachment'),
+    ).rejects.toThrow('El archivo ya no se encuentra asociado al reto.')
+  })
 })
