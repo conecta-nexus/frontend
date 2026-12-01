@@ -23,6 +23,7 @@ const { getCatalogChallenge } = useChallenges()
 const isAuthenticated = computed(() => Boolean(auth.isAuthenticated?.value))
 const userRole = computed(() => auth.userRole?.value ?? null)
 const studentProfile = computed(() => auth.studentProfile?.value ?? null)
+const companyProfile = computed(() => auth.companyProfile?.value ?? null)
 const consent = computed(() => auth.consent?.value ?? null)
 const isSessionRestoring = computed(() =>
   Boolean(
@@ -50,8 +51,6 @@ const eligibilitySyncState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 let latestChallengeSeq = 0
 let detailRequest: AbortController | undefined
 let latestEligibilitySeq = 0
-
-const COMPANY_TOOLTIP_TEXT = 'Solo los estudiantes pueden postularse a los retos.'
 
 const challengeId = computed(() => {
   const id = route.params.id
@@ -95,8 +94,28 @@ const difficultyMeta: Record<DifficultyLevel, { label: string, badgeClass: strin
   },
 }
 
-const isNonStudentAuthenticated = computed(
-  () => isAuthenticated.value && !isSessionRestoring.value && userRole.value !== null && userRole.value !== 'STUDENT',
+const isCompanyAccount = computed(
+  () => isAuthenticated.value && !isSessionRestoring.value && userRole.value === 'COMPANY',
+)
+
+const isOwnedByCompany = computed(() =>
+  Boolean(
+    isCompanyAccount.value &&
+    companyProfile.value?.id &&
+    challenge.value?.company_id === companyProfile.value.id,
+  ),
+)
+
+const showStudentExperience = computed(
+  () => !isAuthenticated.value || isSessionRestoring.value || userRole.value === 'STUDENT',
+)
+
+const backDestination = computed(() =>
+  isCompanyAccount.value ? '/challenges/manage' : '/challenges',
+)
+
+const backLabel = computed(() =>
+  isCompanyAccount.value ? 'Volver a la gestión de retos' : 'Volver al catálogo',
 )
 
 const validStudentProfile = computed(() =>
@@ -448,12 +467,12 @@ watch(
   <main class="min-h-[calc(100vh-140px)] bg-canvas px-4 pt-6 pb-28 text-text-main sm:px-6 sm:pt-10 lg:px-8 lg:pb-14">
     <div class="mx-auto max-w-[1320px]">
       <NuxtLink
-        to="/challenges"
+        :to="backDestination"
         data-testid="back-to-catalog-link"
         class="inline-flex items-center gap-2 rounded-xl border-2 border-transparent px-2.5 py-1.5 text-sm font-black text-text-muted transition-colors hover:border-neutral-900/20 hover:bg-surface hover:text-institutional-600 dark:hover:border-neutral-700"
       >
         <UIcon name="i-lucide-arrow-left" class="h-4 w-4" aria-hidden="true" />
-        <span>Volver al catálogo</span>
+        <span>{{ backLabel }}</span>
       </NuxtLink>
 
       <!-- Estado de carga -->
@@ -702,8 +721,50 @@ watch(
               </dl>
             </section>
 
-            <!-- Card de Postulación CTA -->
-            <section class="rounded-3xl border-2 border-neutral-900 bg-neutral-900 p-6 text-white shadow-[5px_5px_0px_0px_rgba(179,38,30,1)] dark:border-neutral-600 dark:bg-neutral-950">
+            <!-- Acciones exclusivas de la empresa -->
+            <section
+              v-if="isCompanyAccount"
+              data-testid="company-management-card"
+              class="rounded-3xl border-2 border-neutral-900 bg-neutral-900 p-6 text-white shadow-[5px_5px_0px_0px_rgba(179,38,30,1)] dark:border-neutral-600 dark:bg-neutral-950"
+            >
+              <p class="text-xs font-black uppercase tracking-[0.18em] text-pastel-coral">
+                Gestión empresarial
+              </p>
+              <h2 class="mt-2 text-2xl font-black">
+                {{ isOwnedByCompany ? 'Administra este reto' : 'Portal de la organización' }}
+              </h2>
+              <p class="mt-3 text-sm leading-relaxed text-neutral-300">
+                <template v-if="isOwnedByCompany">
+                  Este reto pertenece a tu organización. Puedes modificar su información o regresar al portafolio empresarial.
+                </template>
+                <template v-else>
+                  Este reto pertenece a otra organización. Puedes consultarlo como referencia o regresar a la gestión de tus retos.
+                </template>
+              </p>
+              <div class="mt-6 grid gap-3">
+                <NuxtLink
+                  v-if="isOwnedByCompany"
+                  :to="`/challenges/${challenge.id}/edit`"
+                  data-testid="edit-owned-challenge"
+                  class="inline-flex min-h-12 items-center justify-center rounded-2xl border-2 border-white bg-institutional-600 px-4 py-3 text-sm font-black text-white shadow-[3px_3px_0px_0px_rgba(255,255,255,0.85)] transition-transform hover:-translate-y-0.5"
+                >
+                  Editar reto
+                </NuxtLink>
+                <NuxtLink
+                  to="/challenges/manage"
+                  data-testid="manage-company-challenges"
+                  class="inline-flex min-h-11 items-center justify-center rounded-xl border border-neutral-600 bg-neutral-800 px-4 py-2 text-sm font-black text-neutral-100 hover:bg-neutral-700"
+                >
+                  Gestionar mis retos
+                </NuxtLink>
+              </div>
+            </section>
+
+            <!-- Card de Postulación CTA exclusiva para estudiantes y visitantes -->
+            <section
+              v-if="showStudentExperience"
+              class="rounded-3xl border-2 border-neutral-900 bg-neutral-900 p-6 text-white shadow-[5px_5px_0px_0px_rgba(179,38,30,1)] dark:border-neutral-600 dark:bg-neutral-950"
+            >
               <p class="text-xs font-black uppercase tracking-[0.18em] text-pastel-coral">
                 {{ hasApplied ? 'Postulación registrada' : 'Convocatoria abierta' }}
               </p>
@@ -713,9 +774,6 @@ watch(
               <p class="mt-3 text-sm leading-relaxed text-neutral-300">
                 <template v-if="hasApplied">
                   Tu carta de motivación ya fue registrada. La empresa revisará tu perfil académico y te notificará su decisión.
-                </template>
-                <template v-else-if="isNonStudentAuthenticated">
-                  Esta vista corresponde al flujo público de postulación estudiantil.
                 </template>
                 <template v-else>
                   Presenta tu perfil académico (semestres 6.º a 10.º) y explica cómo tus conocimientos pueden aportar a la solución.
@@ -755,8 +813,6 @@ watch(
                   type="button"
                   data-testid="apply-challenge"
                   :disabled="isCtaDisabled"
-                  :title="isNonStudentAuthenticated ? COMPANY_TOOLTIP_TEXT : undefined"
-                  :aria-describedby="isNonStudentAuthenticated ? 'company-cta-tooltip' : undefined"
                   class="min-h-12 w-full rounded-2xl border-2 px-4 py-3 text-sm font-black transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900"
                   :class="isCtaDisabled
                     ? 'cursor-not-allowed border-neutral-600 bg-neutral-700 text-neutral-300 opacity-75 shadow-none'
@@ -765,21 +821,26 @@ watch(
                 >
                   {{ applicationButtonLabel }}
                 </button>
-
-                <div
-                  v-if="isNonStudentAuthenticated"
-                  id="company-cta-tooltip"
-                  role="tooltip"
-                  data-testid="company-cta-tooltip"
-                  class="pointer-events-none mt-2 rounded-xl border border-neutral-600 bg-neutral-800 px-3 py-2 text-center text-xs font-bold text-neutral-100 opacity-95 transition-opacity group-hover/cta:opacity-100"
-                >
-                  {{ COMPANY_TOOLTIP_TEXT }}
-                </div>
               </div>
+            </section>
+
+            <section
+              v-else-if="!isCompanyAccount"
+              data-testid="restricted-role-card"
+              class="rounded-3xl border-2 border-neutral-900 bg-neutral-900 p-6 text-white shadow-[5px_5px_0px_0px_rgba(179,38,30,1)] dark:border-neutral-600 dark:bg-neutral-950"
+            >
+              <p class="text-xs font-black uppercase tracking-[0.18em] text-pastel-coral">
+                Consulta informativa
+              </p>
+              <h2 class="mt-2 text-xl font-black">Acciones restringidas por rol</h2>
+              <p class="mt-3 text-sm leading-relaxed text-neutral-300">
+                Las postulaciones están disponibles únicamente para cuentas estudiantiles.
+              </p>
             </section>
 
             <!-- Card de Privacidad Ley 1581 -->
             <section
+              v-if="showStudentExperience"
               data-testid="law-1581-privacy-card"
               class="rounded-3xl border-2 border-neutral-900 bg-pastel-mint/45 p-5 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] dark:border-neutral-700 dark:bg-pastel-mint/10 dark:shadow-[4px_4px_0px_0px_rgba(255,255,255,0.1)]"
               aria-labelledby="privacy-title"
@@ -803,6 +864,7 @@ watch(
 
         <!-- Barra Sticky Inferior en Móvil con soporte safe-area-inset-bottom -->
         <div
+          v-if="showStudentExperience"
           data-testid="mobile-sticky-cta-bar"
           class="fixed inset-x-0 bottom-0 z-40 border-t-2 border-neutral-900 bg-surface/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] backdrop-blur-sm lg:hidden dark:border-neutral-700"
         >
@@ -819,20 +881,20 @@ watch(
               type="button"
               data-testid="apply-challenge-mobile"
               :disabled="isCtaDisabled"
-              :title="isNonStudentAuthenticated ? COMPANY_TOOLTIP_TEXT : undefined"
               class="shrink-0 min-h-11 rounded-xl border-2 px-4 py-2 text-xs font-black transition-all"
               :class="isCtaDisabled
                 ? 'cursor-not-allowed border-neutral-400 bg-neutral-200 text-neutral-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400'
                 : 'border-neutral-900 bg-institutional-600 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'"
               @click="handleApplyClick"
             >
-              {{ hasApplied ? 'Postulado' : (isApplicationUnavailable ? 'Reto no disponible' : (!isAuthenticated ? 'Iniciar sesión' : (isNonStudentAuthenticated ? 'Solo estudiantes' : (studentEligibilityIssue || isEligibilitySyncing ? 'No elegible' : 'Postularme')))) }}
+              {{ hasApplied ? 'Postulado' : (isApplicationUnavailable ? 'Reto no disponible' : (!isAuthenticated ? 'Iniciar sesión' : (studentEligibilityIssue || isEligibilitySyncing ? 'No elegible' : 'Postularme'))) }}
             </button>
           </div>
         </div>
 
         <!-- Modal de Postulación para Estudiantes -->
         <ChallengeApplicationModal
+          v-if="userRole === 'STUDENT'"
           v-model:open="applicationModalOpen"
           :challenge="challenge"
           :user-id="activeUserKey"

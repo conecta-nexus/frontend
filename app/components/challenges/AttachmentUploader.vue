@@ -9,15 +9,18 @@ import {
 const props = withDefaults(
   defineProps<{
     challengeId: string
+    disabled?: boolean
     readonly?: boolean
   }>(),
   {
+    disabled: false,
     readonly: false,
   },
 )
 
 const emit = defineEmits<{
   uploaded: [attachment: ChallengeAttachment]
+  error: [message: string]
 }>()
 
 const { uploadAttachment } = useChallenges()
@@ -28,9 +31,16 @@ const selectedFile = ref<File | null>(null)
 const isDragging = ref(false)
 const isUploading = ref(false)
 const uploadProgress = ref(0)
+const validationError = ref<string | null>(null)
+const uploadSucceeded = ref(false)
 
-const acceptedFileTypes = '.pdf,.png,.jpg,.jpeg,.webp'
-const allowedMimeTypes = new Set<string>(ALLOWED_ATTACHMENT_MIME_TYPES)
+const acceptedFileTypes = '.pdf,.png,.jpg,.jpeg'
+const allowedMimeTypes = new Set<string>(
+  ALLOWED_ATTACHMENT_MIME_TYPES.filter(mimeType => mimeType !== 'image/webp'),
+)
+const isDisabled = computed(
+  () => props.disabled || props.readonly || isUploading.value,
+)
 
 const formattedSelectedSize = computed(() => {
   if (!selectedFile.value) return ''
@@ -53,13 +63,13 @@ function validateFile(file: File): string | null {
     return 'El archivo supera el límite máximo de 10 MB.'
   }
   if (!allowedMimeTypes.has(file.type)) {
-    return 'Formato no permitido. Usa PDF, PNG, JPG, JPEG o WEBP.'
+    return 'Formato no permitido. Usa PDF, PNG, JPG o JPEG.'
   }
   return null
 }
 
 function openFilePicker() {
-  if (!props.readonly && !isUploading.value) {
+  if (!isDisabled.value) {
     fileInput.value?.click()
   }
 }
@@ -75,7 +85,7 @@ function onFileInput(event: Event) {
 
 function onDrop(event: DragEvent) {
   isDragging.value = false
-  if (props.readonly || isUploading.value) return
+  if (isDisabled.value) return
 
   const file = event.dataTransfer?.files?.[0]
   if (file) {
@@ -84,7 +94,7 @@ function onDrop(event: DragEvent) {
 }
 
 function startProgressAnimation(fileSize: number): ReturnType<typeof setInterval> {
-  uploadProgress.value = 5
+  uploadProgress.value = 0
   const simulatedChunks = Math.max(1, Math.ceil(fileSize / (512 * 1024)))
   const increment = Math.max(2, Math.floor(80 / simulatedChunks))
 
@@ -94,11 +104,16 @@ function startProgressAnimation(fileSize: number): ReturnType<typeof setInterval
 }
 
 async function processFile(file: File) {
-  const validationError = validateFile(file)
-  if (validationError) {
+  validationError.value = null
+  uploadSucceeded.value = false
+
+  const errorMessage = validateFile(file)
+  if (errorMessage) {
+    validationError.value = errorMessage
+    emit('error', errorMessage)
     toast.add({
       title: 'Archivo no válido',
-      description: validationError,
+      description: errorMessage,
       color: 'error',
     })
     return
@@ -111,6 +126,7 @@ async function processFile(file: File) {
   try {
     const attachment = await uploadAttachment(props.challengeId, file)
     uploadProgress.value = 100
+    uploadSucceeded.value = true
     emit('uploaded', attachment)
     toast.add({
       title: 'Archivo cargado',
@@ -119,20 +135,23 @@ async function processFile(file: File) {
     })
   } catch (error: unknown) {
     const uploadError = error as { data?: { detail?: string }, message?: string }
+    const errorMessage = uploadError.data?.detail
+      || uploadError.message
+      || 'Intenta nuevamente en unos segundos.'
+    validationError.value = errorMessage
+    emit('error', errorMessage)
     toast.add({
       title: 'No fue posible cargar el archivo',
-      description:
-        uploadError.data?.detail
-        || uploadError.message
-        || 'Intenta nuevamente en unos segundos.',
+      description: errorMessage,
       color: 'error',
     })
   } finally {
     clearInterval(progressTimer)
-    await new Promise(resolve => setTimeout(resolve, 350))
+    await new Promise(resolve => setTimeout(resolve, uploadSucceeded.value ? 900 : 350))
     isUploading.value = false
     uploadProgress.value = 0
     selectedFile.value = null
+    uploadSucceeded.value = false
   }
 }
 </script>
@@ -147,23 +166,32 @@ async function processFile(file: File) {
       class="sr-only"
       type="file"
       :accept="acceptedFileTypes"
-      :disabled="readonly || isUploading"
+      :disabled="isDisabled"
       @change="onFileInput"
     >
+
+    <div
+      v-if="validationError"
+      class="mb-4 flex items-start gap-3 rounded-2xl border-2 border-institutional-600 bg-institutional-50 p-4 text-left text-sm font-bold text-institutional-700 dark:bg-institutional-950/40 dark:text-institutional-300"
+      role="alert"
+    >
+      <span aria-hidden="true">⚠</span>
+      <span>{{ validationError }}</span>
+    </div>
 
     <div
       class="relative flex min-h-56 flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-all"
       :class="[
         isDragging
-          ? 'border-red-500 bg-red-50 dark:bg-red-950/20'
+          ? 'animate-pulse border-institutional-500 bg-institutional-50 dark:bg-institutional-950/20'
           : 'border-neutral-400 bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900',
-        readonly || isUploading
+        isDisabled
           ? 'cursor-not-allowed opacity-70'
           : 'cursor-pointer hover:border-red-500 hover:bg-red-50/60 dark:hover:bg-red-950/10',
       ]"
       role="button"
-      :tabindex="readonly || isUploading ? -1 : 0"
-      :aria-disabled="readonly || isUploading"
+      :tabindex="isDisabled ? -1 : 0"
+      :aria-disabled="isDisabled"
       @click="openFilePicker"
       @keydown.enter.prevent="openFilePicker"
       @keydown.space.prevent="openFilePicker"
@@ -192,11 +220,11 @@ async function processFile(file: File) {
         id="attachment-uploader-title"
         class="text-lg font-black text-neutral-900 dark:text-white"
       >
-        {{ readonly ? 'Archivos de soporte' : 'Carga un archivo de soporte' }}
+        {{ disabled || readonly ? 'Archivos de soporte' : 'Carga un archivo de soporte' }}
       </h2>
 
       <p class="mt-2 max-w-md text-sm text-neutral-600 dark:text-neutral-300">
-        <template v-if="readonly">
+        <template v-if="disabled || readonly">
           La carga de archivos está deshabilitada para este desafío.
         </template>
         <template v-else>
@@ -206,7 +234,7 @@ async function processFile(file: File) {
       </p>
 
       <p class="mt-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-        PDF, PNG, JPG, JPEG o WEBP · Máximo 10 MB
+        PDF, PNG, JPG o JPEG · Máximo 10 MB
       </p>
 
       <div
@@ -236,6 +264,15 @@ async function processFile(file: File) {
             :style="{ width: `${uploadProgress}%` }"
           />
         </div>
+
+        <p
+          v-if="uploadSucceeded"
+          class="mt-3 inline-flex items-center gap-2 text-sm font-black text-emerald-700 dark:text-emerald-300"
+          role="status"
+        >
+          <span aria-hidden="true">✓</span>
+          Archivo cargado correctamente
+        </p>
       </div>
     </div>
   </section>

@@ -59,17 +59,20 @@ async function openActions(
 }
 
 describe('CompanyChallengeTable', () => {
-  it('renders challenge information, status badges, dates, and application totals', () => {
+  it('renders required columns, status badges, dates, semesters, and totals', () => {
     const wrapper = createWrapper()
 
+    expect(wrapper.get('thead').text()).toContain('Título')
+    expect(wrapper.get('thead').text()).toContain('Semestre mínimo')
     expect(wrapper.text()).toContain('Automatización de inventario')
     expect(wrapper.text()).toContain('Portal de analítica empresarial')
     expect(wrapper.text()).toContain('Borrador')
     expect(wrapper.text()).toContain('Abierto')
-    expect(wrapper.text()).toContain('Comercio · Híbrido')
-    expect(wrapper.text()).toContain('Tecnología · Remoto')
+    expect(wrapper.text()).toContain('7.º')
+    expect(wrapper.text()).toContain('8.º')
     expect(wrapper.text()).toContain('4')
     expect(wrapper.text()).toContain('12 de nov de 2026')
+    expect(wrapper.findAll('[data-testid="mobile-challenge-card"]')).toHaveLength(2)
   })
 
   it('offers publish for drafts and emits the selected challenge', async () => {
@@ -120,6 +123,19 @@ describe('CompanyChallengeTable', () => {
     expect(wrapper.emitted('manageFiles')).toEqual([[challenges[0]]])
   })
 
+  it('emits the detail action from the contextual menu', async () => {
+    const wrapper = createWrapper()
+    await openActions(wrapper, 'Portal de analítica empresarial')
+
+    const detailButton = wrapper
+      .get('[role="menu"]')
+      .findAll('[role="menuitem"]')
+      .find(button => button.text() === 'Ver detalles')
+    await detailButton?.trigger('click')
+
+    expect(wrapper.emitted('view')).toEqual([[challenges[1]]])
+  })
+
   it('closes an open action menu with Escape', async () => {
     const wrapper = createWrapper()
     await openActions(wrapper, 'Automatización de inventario')
@@ -134,6 +150,9 @@ describe('CompanyChallengeTable', () => {
 
     expect(wrapper.get('[role="status"]').text()).toContain(
       'No hay retos en este estado',
+    )
+    expect(wrapper.get('[role="status"]').text()).toContain(
+      'Crear el primer reto',
     )
     expect(wrapper.find('table').exists()).toBe(false)
   })

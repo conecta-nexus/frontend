@@ -35,12 +35,13 @@ const attachments: ChallengeAttachment[] = [
 
 function createWrapper(
   componentAttachments: ChallengeAttachment[] = attachments,
-  canDelete = true,
+  isOwner = true,
 ) {
   return mount(AttachmentList, {
     props: {
       attachments: componentAttachments,
-      canDelete,
+      challengeId: 'challenge-1',
+      isOwner,
     },
   })
 }
@@ -228,7 +229,7 @@ describe('AttachmentList', () => {
     const wrapper = createWrapper([])
 
     expect(wrapper.get('[role="status"]').text()).toContain(
-      'No hay archivos adjuntos',
+      'No hay archivos técnicos cargados todavía',
     )
     expect(wrapper.text()).toContain('0 archivos')
   })

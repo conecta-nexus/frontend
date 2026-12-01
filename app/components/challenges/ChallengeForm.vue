@@ -10,12 +10,14 @@ interface Props {
   busyAction?: InitialChallengeStatus | null
   locked?: boolean
   initialData?: Partial<ChallengeCreatePayload>
+  mode?: 'create' | 'edit'
 }
 
 const props = withDefaults(defineProps<Props>(), {
   busyAction: null,
   locked: false,
   initialData: () => ({}),
+  mode: 'create',
 })
 
 const emit = defineEmits<{
@@ -184,6 +186,7 @@ const errors = computed(() => {
 })
 
 const editingDisabled = computed(() => props.locked || !!props.busyAction)
+const isEditMode = computed(() => props.mode === 'edit')
 const showPublishHelp = ref(false)
 const submittingLocally = ref(false)
 
@@ -218,6 +221,11 @@ function handleSubmit(status: InitialChallengeStatus) {
   submittingLocally.value = true
   emit('submit', payload)
   void nextTick(() => { submittingLocally.value = false })
+}
+
+function handleEditSubmit() {
+  const currentStatus = props.initialData.status === 'OPEN' ? 'OPEN' : 'DRAFT'
+  handleSubmit(currentStatus)
 }
 </script>
 
@@ -747,20 +755,10 @@ function handleSubmit(status: InitialChallengeStatus) {
     >
       <p v-if="busyAction" role="status" class="flex w-full items-center gap-2 text-sm font-bold">
         <span class="size-4 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" aria-hidden="true" />
-        {{ busyAction === 'DRAFT' ? 'Guardando el borrador…' : 'Guardando el borrador para publicar…' }}
+        {{ isEditMode ? 'Guardando los cambios…' : busyAction === 'DRAFT' ? 'Guardando el borrador…' : 'Guardando el borrador para publicar…' }}
       </p>
-      <!-- Botón Guardar Borrador (DRAFT) -->
-      <button
-        type="button"
-        :disabled="editingDisabled"
-        class="min-h-11 flex-1 rounded-xl border-2 border-neutral-900 px-3 py-2 text-sm font-bold text-text-main focus-visible:ring-2 focus-visible:ring-institutional-500 disabled:opacity-50 dark:border-neutral-700"
-        @click="handleSubmit('DRAFT')"
-      >
-        Guardar borrador
-      </button>
-
-      <!-- Botón Publicar Reto (OPEN) -->
       <div
+        v-if="isEditMode"
         class="group relative flex flex-1 rounded-xl"
       >
         <button
@@ -768,32 +766,80 @@ function handleSubmit(status: InitialChallengeStatus) {
           type="button"
           :disabled="editingDisabled"
           class="min-h-11 w-full rounded-xl bg-institutional-600 px-3 py-2 text-sm font-black text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-institutional-500 disabled:opacity-50"
-          @click="handleSubmit('OPEN')"
+          @click="handleEditSubmit"
         >
-          Publicar reto
+          Guardar cambios
         </button>
         <button
           v-else
           type="button"
           aria-disabled="true"
-          aria-describedby="publish-help"
+          aria-describedby="save-changes-help"
           class="min-h-11 w-full rounded-xl bg-institutional-600 px-3 py-2 text-sm font-black text-white opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-institutional-500"
           @click="showPublishHelp = !showPublishHelp"
           @blur="showPublishHelp = false"
           @keydown.esc="showPublishHelp = false"
         >
-          Publicar reto
+          Guardar cambios
         </button>
         <p
           v-if="!canPublish && !editingDisabled"
-          id="publish-help"
+          id="save-changes-help"
           role="tooltip"
           class="pointer-events-none absolute right-0 bottom-full mb-2 w-max max-w-56 rounded-lg border border-border-subtle bg-surface p-2 text-xs font-medium text-text-main"
           :class="showPublishHelp ? 'block' : 'sr-only group-hover:not-sr-only group-hover:absolute group-focus-within:not-sr-only group-focus-within:absolute'"
         >
-          Completa los campos obligatorios para publicar el reto.
+          Completa los campos obligatorios para guardar los cambios.
         </p>
       </div>
+
+      <template v-else>
+        <!-- Botón Guardar Borrador (DRAFT) -->
+        <button
+          type="button"
+          :disabled="editingDisabled"
+          class="min-h-11 flex-1 rounded-xl border-2 border-neutral-900 px-3 py-2 text-sm font-bold text-text-main focus-visible:ring-2 focus-visible:ring-institutional-500 disabled:opacity-50 dark:border-neutral-700"
+          @click="handleSubmit('DRAFT')"
+        >
+          Guardar borrador
+        </button>
+
+        <!-- Botón Publicar Reto (OPEN) -->
+        <div
+          class="group relative flex flex-1 rounded-xl"
+        >
+          <button
+            v-if="canPublish || editingDisabled"
+            type="button"
+            :disabled="editingDisabled"
+            class="min-h-11 w-full rounded-xl bg-institutional-600 px-3 py-2 text-sm font-black text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-institutional-500 disabled:opacity-50"
+            @click="handleSubmit('OPEN')"
+          >
+            Publicar reto
+          </button>
+          <button
+            v-else
+            type="button"
+            aria-disabled="true"
+            aria-describedby="publish-help"
+            class="min-h-11 w-full rounded-xl bg-institutional-600 px-3 py-2 text-sm font-black text-white opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-institutional-500"
+            @click="showPublishHelp = !showPublishHelp"
+            @blur="showPublishHelp = false"
+            @keydown.esc="showPublishHelp = false"
+          >
+            Publicar reto
+          </button>
+          <p
+            v-if="!canPublish && !editingDisabled"
+            id="publish-help"
+            role="tooltip"
+            class="pointer-events-none absolute right-0 bottom-full mb-2 w-max max-w-56 rounded-lg border border-border-subtle bg-surface p-2 text-xs font-medium text-text-main"
+            :class="showPublishHelp ? 'block' : 'sr-only group-hover:not-sr-only group-hover:absolute group-focus-within:not-sr-only group-focus-within:absolute'"
+          >
+            Completa los campos obligatorios para publicar el reto.
+          </p>
+        </div>
+      </template>
     </div>
   </form>
 </template>

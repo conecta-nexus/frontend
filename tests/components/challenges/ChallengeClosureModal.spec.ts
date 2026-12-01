@@ -4,6 +4,7 @@ import ChallengeClosureModal from '~/components/challenges/ChallengeClosureModal
 import type { Challenge } from '~/types/challenge'
 
 const closeChallenge = vi.fn()
+const addToast = vi.fn()
 
 vi.mock('~/composables/useChallenges', () => ({
   useChallenges: () => ({ closeChallenge }),
@@ -71,6 +72,8 @@ function createWrapper(overrides: Partial<{ challenge: Challenge | null, isOpen:
 
 describe('ChallengeClosureModal', () => {
   beforeEach(() => {
+    addToast.mockReset()
+    vi.stubGlobal('useToast', () => ({ add: addToast }))
     closeChallenge.mockReset().mockResolvedValue({
       ...challenge,
       status: 'CLOSED',
@@ -79,6 +82,15 @@ describe('ChallengeClosureModal', () => {
 
   afterEach(() => {
     vi.clearAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('shows the irreversible closure warning', () => {
+    const wrapper = createWrapper()
+
+    expect(wrapper.get('[role="note"]').text()).toContain(
+      'retirará inmediatamente este reto del catálogo público',
+    )
   })
 
   it('keeps confirmation disabled until the trimmed reason has 15 characters', async () => {
@@ -86,15 +98,15 @@ describe('ChallengeClosureModal', () => {
     const confirmButton = wrapper.get('button[type="submit"]')
 
     expect(confirmButton.attributes('disabled')).toBeDefined()
-    expect(wrapper.text()).toContain('0/15 caracteres mínimos')
+    expect(wrapper.text()).toContain('0 / 15 caracteres mínimos')
 
     await wrapper.get('textarea').setValue('12345678901234')
     expect(confirmButton.attributes('disabled')).toBeDefined()
-    expect(wrapper.text()).toContain('14/15 caracteres mínimos')
+    expect(wrapper.text()).toContain('14 / 15 caracteres mínimos')
 
     await wrapper.get('textarea').setValue(' 123456789012345 ')
     expect(confirmButton.attributes('disabled')).toBeUndefined()
-    expect(wrapper.text()).toContain('15/15 caracteres mínimos')
+    expect(wrapper.text()).toContain('15 / 15 caracteres mínimos')
   })
 
   it('closes the challenge with the normalized reason and emits the result', async () => {
@@ -111,6 +123,10 @@ describe('ChallengeClosureModal', () => {
     })
     expect(wrapper.emitted('closed')).toEqual([[closedChallenge]])
     expect(wrapper.emitted('update:isOpen')).toContainEqual([false])
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Reto cerrado',
+      color: 'success',
+    }))
   })
 
   it('shows the API error and keeps the modal open when closure fails', async () => {

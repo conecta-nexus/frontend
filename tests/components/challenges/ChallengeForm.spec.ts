@@ -145,4 +145,31 @@ describe('ChallengeForm', () => {
     button.click()
     expect(wrapper.emitted('submit')).toHaveLength(1)
   })
+
+  it('uses one save action in edit mode and preserves the current status', async () => {
+    const wrapper = mount(ChallengeForm, {
+      attachTo: document.body,
+      props: {
+        mode: 'edit',
+        initialData: { ...valid, status: 'OPEN' },
+      },
+      global: { stubs: { ClientOnly: { template: '<slot />' } } },
+    })
+    await flushPromises()
+    const editor = wrapper.getComponent(EditorContent).props('editor') as Editor
+    await vi.waitFor(() => expect(editor.isInitialized).toBe(true))
+
+    expect(wrapper.text()).toContain('Guardar cambios')
+    expect(wrapper.text()).not.toContain('Guardar borrador')
+    expect(wrapper.text()).not.toContain('Publicar reto')
+
+    await wrapper.findAll('button').find(button => button.text() === 'Guardar cambios')!.trigger('click')
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toEqual(expect.objectContaining({
+      title: valid.title,
+      status: 'OPEN',
+    }))
+
+    await wrapper.setProps({ busyAction: 'OPEN' })
+    expect(wrapper.get('[role=status]').text()).toBe('Guardando los cambios…')
+  })
 })
