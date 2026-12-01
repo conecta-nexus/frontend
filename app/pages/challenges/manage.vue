@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import CandidateReviewDrawer from '~/components/applications/CandidateReviewDrawer.vue'
 import ChallengeClosureModal from '~/components/challenges/ChallengeClosureModal.vue'
 import CompanyChallengeTable, {
   type CompanyChallenge,
@@ -114,6 +115,16 @@ const challengePendingClosure = computed(() => {
 
 const isClosureModalOpen = computed(() => challengePendingClosure.value !== null)
 
+const challengePendingReview = computed(() => {
+  const challengeId = typeof route.query.applications === 'string'
+    ? route.query.applications
+    : null
+  if (!challengeId) return null
+  return portfolio.value.find(challenge => challenge.id === challengeId) ?? null
+})
+
+const isReviewDrawerOpen = computed(() => challengePendingReview.value !== null)
+
 function tabCount(status: DashboardStatus): number {
   if (status === 'ALL') return portfolio.value.length
   return portfolio.value.filter(challenge => challenge.status === status).length
@@ -205,6 +216,34 @@ function handleChallengeClosed(challenge: CompanyChallenge) {
   }
 
   dismissClosureModal()
+}
+
+function openApplicationsReview(challenge: CompanyChallenge) {
+  router.push({
+    query: {
+      ...route.query,
+      applications: challenge.id,
+    },
+  })
+}
+
+function dismissApplicationsReview() {
+  const { applications: _applications, ...query } = route.query
+  router.replace({ query })
+}
+
+function handleApplicationAccepted(payload: {
+  challengeId: string
+  applicationId: string
+  challengeStatus: string
+}) {
+  const index = portfolio.value.findIndex(item => item.id === payload.challengeId)
+  if (index !== -1 && portfolio.value[index]) {
+    portfolio.value[index] = {
+      ...portfolio.value[index],
+      status: payload.challengeStatus as ChallengeStatus,
+    }
+  }
 }
 
 onMounted(() => {
@@ -346,6 +385,7 @@ onMounted(() => {
           @edit="editChallenge"
           @publish="publishChallenge"
           @manage-files="manageFiles"
+          @review-applications="openApplicationsReview"
           @close="requestClosure"
         />
       </section>
@@ -356,6 +396,13 @@ onMounted(() => {
       :is-open="isClosureModalOpen"
       @update:is-open="isOpen => !isOpen && dismissClosureModal()"
       @closed="handleChallengeClosed"
+    />
+
+    <CandidateReviewDrawer
+      :challenge="challengePendingReview"
+      :is-open="isReviewDrawerOpen"
+      @update:is-open="isOpen => !isOpen && dismissApplicationsReview()"
+      @accepted="handleApplicationAccepted"
     />
   </main>
 </template>
