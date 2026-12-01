@@ -341,7 +341,7 @@ onMounted(() => {
               @click="selectedStatus = tab.value"
             >
               {{ tab.label }}
-              <span class="rounded-full bg-black/10 px-1.5 py-0.5 text-[10px] dark:bg-white/10">
+              <span class="rounded-full bg-black/10 px-2 py-0.5 text-xs dark:bg-white/10">
                 {{ tabCount(tab.value) }}
               </span>
             </button>

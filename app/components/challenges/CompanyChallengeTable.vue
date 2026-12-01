@@ -120,7 +120,7 @@ function formatApplications(value: number | undefined): string {
             <td class="px-4 py-4 text-center">
               <button
                 type="button"
-                class="inline-flex min-w-9 justify-center rounded-lg border-2 border-neutral-900/30 bg-pastel-blue px-2 py-1 text-xs font-black text-neutral-900 transition-transform hover:-translate-y-0.5 dark:border-neutral-600 dark:bg-pastel-blue/20 dark:text-neutral-100"
+                class="inline-flex min-h-9 min-w-10 cursor-pointer items-center justify-center rounded-lg border-2 border-neutral-900/30 bg-pastel-blue px-2.5 py-1.5 text-xs font-black text-neutral-900 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-institutional-500 dark:border-neutral-600 dark:bg-pastel-blue/20 dark:text-neutral-100"
                 :aria-label="`Revisar postulaciones de ${challenge.title}`"
                 @click="emit('reviewApplications', challenge)"
               >

@@ -214,4 +214,48 @@ describe('CandidateReviewDrawer', () => {
       applicationId: 'app-1',
     })
   })
+
+  it('updates the selected candidate detail when switching status filter tabs', async () => {
+    const pendingCandidate = makeCandidate({
+      id: 'app-pending',
+      student_profile: { full_name: 'Mateo Rivera', current_semester: 8 },
+    })
+    const rejectedCandidate = makeCandidate({
+      id: 'app-rejected',
+      status: 'REJECTED',
+      feedback_reason: 'Perfil orientado a otro stack técnico.',
+      student_profile: { full_name: 'Laura Gómez', current_semester: 9 },
+    })
+    fetchChallengeApplications.mockReset().mockImplementation(async () => {
+      applications.value = [pendingCandidate, rejectedCandidate]
+      return applications.value
+    })
+
+    const wrapper = mount(CandidateReviewDrawer, {
+      props: {
+        challenge: { id: 'ch-1', title: 'Sistema de analítica', status: 'OPEN' },
+        isOpen: false,
+      },
+      global: {
+        stubs: {
+          USlideover: USlideoverStub,
+          UModal: UModalStub,
+          UTextarea: UTextareaStub,
+        },
+      },
+    })
+
+    await wrapper.setProps({ isOpen: true })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="candidate-review-detail"]').text()).toContain('Mateo Rivera')
+
+    const rejectedTab = wrapper
+      .findAll('[role="tab"]')
+      .find(tab => tab.text().includes('Rechazadas'))
+    await rejectedTab?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="candidate-review-detail"]').text()).toContain('Laura Gómez')
+    expect(wrapper.get('[data-testid="selected-candidate-status-pill"]').text()).toBe('Rechazada')
+  })
 })
