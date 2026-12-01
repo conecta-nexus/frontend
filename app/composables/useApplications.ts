@@ -1,4 +1,10 @@
 import { ref } from 'vue'
+import type {
+  ApplicationAcceptResponse,
+  ApplicationStatus,
+  CompanyApplicationItem,
+  StudentApplicationListItem,
+} from '~/types/application'
 import { extractApiErrorMessage } from '~/utils/errors'
 
 export interface ApplicationCreatePayload {
@@ -11,13 +17,15 @@ export interface StudentApplicationResponse {
   student_id: string
   challenge_id: string
   motivation_letter: string
-  status: 'PENDING' | 'UNDER_REVIEW' | 'ACCEPTED' | 'REJECTED' | string
+  status: ApplicationStatus | string
+  feedback_reason?: string | null
   created_at: string
   updated_at: string
 }
 
 export const MOTIVATION_MIN_LENGTH = 50
 export const MOTIVATION_MAX_LENGTH = 2000
+export const REJECTION_REASON_MIN_LENGTH = 15
 
 const unicodeWhitespace = /\p{White_Space}/u
 
@@ -76,6 +84,10 @@ export function useApplications() {
   const { apiFetch } = useApi()
   const submitting = ref(false)
   const error = ref<string | null>(null)
+  const applications = ref<CompanyApplicationItem[]>([])
+  const loadingApplications = ref(false)
+  const decisionSubmitting = ref(false)
+  const decisionError = ref<string | null>(null)
   let latestSubmitSeq = 0
 
   function resetState() {
@@ -115,10 +127,182 @@ export function useApplications() {
     }
   }
 
+  async function fetchChallengeApplications(
+    challengeId: string,
+    statusFilter?: ApplicationStatus,
+  ): Promise<CompanyApplicationItem[]> {
+    loadingApplications.value = true
+    decisionError.value = null
+    try {
+      const response = await apiFetch<CompanyApplicationItem[]>(
+        `/applications/challenge/${encodeURIComponent(challengeId)}/`,
+        {
+          method: 'GET',
+          ...(statusFilter ? { query: { status: statusFilter } } : {}),
+        },
+      )
+      applications.value = Array.isArray(response) ? response : []
+      return applications.value
+    } catch (err: unknown) {
+      decisionError.value = extractApiErrorMessage(
+        err,
+        'No fue posible cargar las postulaciones de este reto.',
+      )
+      throw err
+    } finally {
+      loadingApplications.value = false
+    }
+  }
+
+  async function fetchApplicationReview(applicationId: string): Promise<CompanyApplicationItem> {
+    decisionError.value = null
+    try {
+      const detail = await apiFetch<CompanyApplicationItem>(
+        `/applications/${encodeURIComponent(applicationId)}/review/`,
+        { method: 'GET' },
+      )
+      const index = applications.value.findIndex(item => item.id === applicationId)
+      if (index !== -1) {
+        applications.value[index] = detail
+      }
+      return detail
+    } catch (err: unknown) {
+      decisionError.value = extractApiErrorMessage(
+        err,
+        'No fue posible cargar el detalle de la postulación.',
+      )
+      throw err
+    }
+  }
+
+  async function acceptApplication(applicationId: string): Promise<ApplicationAcceptResponse> {
+    decisionSubmitting.value = true
+    decisionError.value = null
+    try {
+      const response = await apiFetch<ApplicationAcceptResponse>(
+        `/applications/${encodeURIComponent(applicationId)}/accept/`,
+        {
+          method: 'POST',
+          retry: 0,
+        },
+      )
+      applications.value = applications.value.map(item => {
+        if (item.id === applicationId) {
+          return {
+            ...item,
+            status: response.status,
+            updated_at: response.updated_at,
+            ...(response.contact_reveal ? { contacts: response.contact_reveal } : {}),
+          }
+        }
+        if (item.status === 'PENDING') {
+          return {
+            ...item,
+            status: 'REJECTED',
+          }
+        }
+        return item
+      })
+      return response
+    } catch (err: unknown) {
+      decisionError.value = extractApiErrorMessage(
+        err,
+        'No fue posible aceptar al candidato. Intenta nuevamente.',
+      )
+      throw err
+    } finally {
+      decisionSubmitting.value = false
+    }
+  }
+
+  async function rejectApplication(
+    applicationId: string,
+    feedbackReason: string,
+  ): Promise<StudentApplicationResponse> {
+    decisionSubmitting.value = true
+    decisionError.value = null
+    try {
+      const cleaned = normalizeMotivationLetter(feedbackReason)
+      const response = await apiFetch<StudentApplicationResponse>(
+        `/applications/${encodeURIComponent(applicationId)}/reject/`,
+        {
+          method: 'POST',
+          retry: 0,
+          body: { feedback_reason: cleaned },
+        },
+      )
+      applications.value = applications.value.map(item =>
+        item.id === applicationId
+          ? {
+              ...item,
+              status: response.status,
+              feedback_reason: response.feedback_reason ?? cleaned,
+              updated_at: response.updated_at,
+            }
+          : item,
+      )
+      return response
+    } catch (err: unknown) {
+      decisionError.value = extractApiErrorMessage(
+        err,
+        'No fue posible rechazar la postulación. Intenta nuevamente.',
+      )
+      throw err
+    } finally {
+      decisionSubmitting.value = false
+    }
+  }
+
+  async function cancelApplication(applicationId: string): Promise<StudentApplicationResponse> {
+    decisionSubmitting.value = true
+    decisionError.value = null
+    try {
+      return await apiFetch<StudentApplicationResponse>(
+        `/applications/${encodeURIComponent(applicationId)}/cancel/`,
+        {
+          method: 'POST',
+          retry: 0,
+        },
+      )
+    } catch (err: unknown) {
+      decisionError.value = extractApiErrorMessage(
+        err,
+        'No fue posible cancelar la postulación.',
+      )
+      throw err
+    } finally {
+      decisionSubmitting.value = false
+    }
+  }
+
+  async function fetchMyApplications(): Promise<StudentApplicationListItem[]> {
+    loadingApplications.value = true
+    decisionError.value = null
+    try {
+      const response = await apiFetch<{ results?: StudentApplicationListItem[] } | StudentApplicationListItem[]>(
+        '/applications/me/',
+        { method: 'GET' },
+      )
+      return Array.isArray(response) ? response : (response.results ?? [])
+    } finally {
+      loadingApplications.value = false
+    }
+  }
+
   return {
     submitting,
     error,
+    applications,
+    loadingApplications,
+    decisionSubmitting,
+    decisionError,
     submitApplication,
+    fetchChallengeApplications,
+    fetchApplicationReview,
+    acceptApplication,
+    rejectApplication,
+    cancelApplication,
+    fetchMyApplications,
     resetState,
   }
 }

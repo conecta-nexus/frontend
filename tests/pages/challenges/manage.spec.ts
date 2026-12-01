@@ -107,7 +107,7 @@ const NuxtLinkStub = {
 const CompanyChallengeTableStub = {
   name: 'CompanyChallengeTable',
   props: ['challenges', 'publishingId'],
-  emits: ['view', 'edit', 'publish', 'manageFiles', 'close'],
+  emits: ['view', 'edit', 'publish', 'manageFiles', 'reviewApplications', 'close'],
   template: `
     <div data-testid="company-table">
       <span data-testid="visible-count">{{ challenges.length }}</span>
@@ -115,6 +115,7 @@ const CompanyChallengeTableStub = {
       <button data-testid="edit" @click="$emit('edit', challenges[0])">Edit</button>
       <button data-testid="publish" @click="$emit('publish', challenges[0])">Publish</button>
       <button data-testid="files" @click="$emit('manageFiles', challenges[0])">Files</button>
+      <button data-testid="review-apps" @click="$emit('reviewApplications', challenges[1] || challenges[0])">Apps</button>
       <button data-testid="close" @click="$emit('close', challenges[1] || challenges[0])">Close</button>
     </div>
   `,
@@ -131,6 +132,17 @@ const ChallengeClosureModalStub = {
   `,
 }
 
+const CandidateReviewDrawerStub = {
+  name: 'CandidateReviewDrawer',
+  props: ['challenge', 'isOpen'],
+  emits: ['update:isOpen', 'accepted', 'rejected'],
+  template: `
+    <div v-if="isOpen" data-testid="review-drawer">
+      <span data-testid="review-challenge-id">{{ challenge?.id }}</span>
+    </div>
+  `,
+}
+
 function createWrapper() {
   return mount(ManagePage, {
     global: {
@@ -138,6 +150,7 @@ function createWrapper() {
         NuxtLink: NuxtLinkStub,
         CompanyChallengeTable: CompanyChallengeTableStub,
         ChallengeClosureModal: ChallengeClosureModalStub,
+        CandidateReviewDrawer: CandidateReviewDrawerStub,
       },
     },
   })

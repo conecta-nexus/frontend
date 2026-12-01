@@ -16,6 +16,7 @@ const emit = defineEmits<{
   edit: [challenge: CompanyChallenge]
   publish: [challenge: CompanyChallenge]
   manageFiles: [challenge: CompanyChallenge]
+  reviewApplications: [challenge: CompanyChallenge]
   close: [challenge: CompanyChallenge]
 }>()
 
@@ -49,7 +50,7 @@ function toggleMenu(challengeId: string) {
 }
 
 function runAction(
-  action: 'view' | 'edit' | 'publish' | 'manageFiles' | 'close',
+  action: 'view' | 'edit' | 'publish' | 'manageFiles' | 'reviewApplications' | 'close',
   challenge: CompanyChallenge,
 ) {
   openMenuId.value = null
@@ -117,9 +118,14 @@ function formatApplications(value: number | undefined): string {
               {{ challenge.min_semester }}.º
             </td>
             <td class="px-4 py-4 text-center">
-              <span class="inline-flex min-w-9 justify-center rounded-lg border-2 border-neutral-900/30 bg-pastel-blue px-2 py-1 text-xs font-black text-neutral-900 dark:border-neutral-600 dark:bg-pastel-blue/20 dark:text-neutral-100">
+              <button
+                type="button"
+                class="inline-flex min-w-9 justify-center rounded-lg border-2 border-neutral-900/30 bg-pastel-blue px-2 py-1 text-xs font-black text-neutral-900 transition-transform hover:-translate-y-0.5 dark:border-neutral-600 dark:bg-pastel-blue/20 dark:text-neutral-100"
+                :aria-label="`Revisar postulaciones de ${challenge.title}`"
+                @click="emit('reviewApplications', challenge)"
+              >
                 {{ formatApplications(challenge.applications_count) }}
-              </span>
+              </button>
             </td>
             <td class="whitespace-nowrap px-4 py-4">
               <span
@@ -159,6 +165,9 @@ function formatApplications(value: number | undefined): string {
                   </button>
                   <button v-if="challenge.status === 'DRAFT'" type="button" role="menuitem" class="block w-full rounded-xl px-3 py-2 text-left text-xs font-black text-emerald-700 hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-emerald-950/40" :disabled="publishingId === challenge.id" @click="runAction('publish', challenge)">
                     {{ publishingId === challenge.id ? 'Publicando…' : 'Publicar' }}
+                  </button>
+                  <button v-if="challenge.status !== 'DRAFT'" type="button" role="menuitem" class="block w-full rounded-xl px-3 py-2 text-left text-xs font-black text-text-main hover:bg-neutral-100 dark:hover:bg-neutral-800" @click="runAction('reviewApplications', challenge)">
+                    Revisar postulaciones
                   </button>
                   <button type="button" role="menuitem" class="block w-full rounded-xl px-3 py-2 text-left text-xs font-black text-text-main hover:bg-neutral-100 dark:hover:bg-neutral-800" @click="runAction('manageFiles', challenge)">
                     Gestionar archivos
@@ -202,7 +211,16 @@ function formatApplications(value: number | undefined): string {
           </div>
           <div class="rounded-xl bg-pastel-blue p-3 dark:bg-pastel-blue/20">
             <dt class="text-xs font-bold text-text-muted">Postulaciones</dt>
-            <dd class="mt-1 font-black text-text-main">{{ formatApplications(challenge.applications_count) }}</dd>
+            <dd class="mt-1 font-black text-text-main">
+              <button
+                type="button"
+                class="underline underline-offset-2"
+                :aria-label="`Revisar postulaciones móviles de ${challenge.title}`"
+                @click="emit('reviewApplications', challenge)"
+              >
+                {{ formatApplications(challenge.applications_count) }}
+              </button>
+            </dd>
           </div>
         </dl>
 
@@ -233,6 +251,9 @@ function formatApplications(value: number | undefined): string {
             </button>
             <button v-if="challenge.status === 'DRAFT'" type="button" role="menuitem" class="block w-full rounded-xl px-3 py-2 text-left text-xs font-black text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-emerald-950/40" :disabled="publishingId === challenge.id" @click="runAction('publish', challenge)">
               {{ publishingId === challenge.id ? 'Publicando…' : 'Publicar' }}
+            </button>
+            <button v-if="challenge.status !== 'DRAFT'" type="button" role="menuitem" class="block w-full rounded-xl px-3 py-2 text-left text-xs font-black text-text-main hover:bg-neutral-100 dark:hover:bg-neutral-800" @click="runAction('reviewApplications', challenge)">
+              Revisar postulaciones
             </button>
             <button type="button" role="menuitem" class="block w-full rounded-xl px-3 py-2 text-left text-xs font-black text-text-main hover:bg-neutral-100 dark:hover:bg-neutral-800" @click="runAction('manageFiles', challenge)">
               Gestionar archivos

@@ -743,6 +743,14 @@ watch(
               </p>
               <div class="mt-6 grid gap-3">
                 <NuxtLink
+                  v-if="isOwnedByCompany && challenge.status !== 'DRAFT'"
+                  :to="{ path: '/challenges/manage', query: { applications: challenge.id } }"
+                  data-testid="review-challenge-applications"
+                  class="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-pastel-coral bg-neutral-800 px-4 py-2 text-sm font-black text-pastel-coral hover:bg-neutral-700"
+                >
+                  Revisar postulaciones
+                </NuxtLink>
+                <NuxtLink
                   v-if="isOwnedByCompany"
                   :to="`/challenges/${challenge.id}/edit`"
                   data-testid="edit-owned-challenge"
