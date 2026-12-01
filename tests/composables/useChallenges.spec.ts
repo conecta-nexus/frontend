@@ -243,7 +243,9 @@ describe('useChallenges CRUD, publish and normalized errors', () => {
     }
     apiFetch
       .mockResolvedValueOnce(att)
-      .mockResolvedValueOnce({ download_url: 'https://storage.test/spec.pdf', expires_in_seconds: 300 })
+      .mockResolvedValueOnce([
+        { ...att, download_url: 'https://storage.test/spec.pdf', expires_in_seconds: 300 },
+      ])
       .mockResolvedValueOnce({})
 
     const { currentChallenge, uploadAttachment, getAttachmentDownloadUrl, deleteAttachment } = useChallenges()
