@@ -694,7 +694,7 @@ watch(
               data-testid="challenge-sidebar-summary"
               class="rounded-3xl border-2 border-neutral-900 bg-surface p-5 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] dark:border-neutral-700 dark:shadow-[4px_4px_0px_0px_rgba(255,255,255,0.1)]"
             >
-              <p class="text-[11px] font-black uppercase tracking-[0.18em] text-institutional-600 dark:text-institutional-400">
+              <p class="text-xs font-black uppercase tracking-[0.18em] text-institutional-600 dark:text-institutional-400">
                 Ficha rápida
               </p>
               <dl class="mt-3 space-y-2.5 text-xs">
@@ -712,7 +712,7 @@ watch(
                     <span
                       v-for="skill in challenge.required_skills.slice(0, 6)"
                       :key="skill"
-                      class="rounded-lg border border-neutral-900/25 bg-canvas px-2 py-0.5 text-[11px] font-black text-text-main dark:border-neutral-700"
+                      class="rounded-lg border border-neutral-900/25 bg-canvas px-2 py-0.5 text-xs font-black text-text-main dark:border-neutral-700"
                     >
                       #{{ skill }}
                     </span>
@@ -801,7 +801,7 @@ watch(
                     v-if="studentEligibilityIssue.recoverable"
                     type="button"
                     data-testid="retry-eligibility-btn"
-                    class="rounded-lg border border-amber-300/70 bg-amber-900/60 px-2.5 py-1 text-[11px] font-black text-amber-200 hover:bg-amber-800/70"
+                    class="rounded-lg border border-amber-300/70 bg-amber-900/60 px-2.5 py-1 text-xs font-black text-amber-200 hover:bg-amber-800/70"
                     @click="retryEligibilityCheck"
                   >
                     Reintentar verificación
@@ -881,7 +881,7 @@ watch(
               <p class="truncate text-xs font-black text-text-main">
                 {{ challenge.title }}
               </p>
-              <p class="text-[11px] font-bold text-text-muted">
+              <p class="text-xs font-bold text-text-muted">
                 Desde {{ challenge.min_semester }}.º semestre · {{ modalityLabels[challenge.modality] || challenge.modality }}
               </p>
             </div>

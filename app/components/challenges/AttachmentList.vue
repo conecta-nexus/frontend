@@ -244,7 +244,7 @@ async function confirmDeletion() {
               {{ attachment.file_name }}
             </p>
             <div class="mt-1.5 flex flex-wrap items-center gap-2">
-              <span class="rounded-md border border-neutral-900/20 bg-canvas px-2 py-0.5 text-[11px] font-black text-text-main dark:border-neutral-700">
+              <span class="rounded-md border border-neutral-900/20 bg-canvas px-2 py-0.5 text-xs font-black text-text-main dark:border-neutral-700">
                 {{ fileTypeLabel(attachment.mime_type) }}
               </span>
               <span class="text-xs font-bold text-text-muted">
