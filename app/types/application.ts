@@ -65,6 +65,7 @@ export interface StudentApplicationListItem {
 
 export interface StudentApplicationDetail extends StudentApplicationListItem {
   student_id: string
+  challenge_title?: string | null
   motivation_letter: string
   feedback_reason?: string | null
   company_contact?: ReciprocalContactChannel | null

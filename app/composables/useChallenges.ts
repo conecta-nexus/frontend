@@ -228,7 +228,9 @@ export function useChallenges() {
     loading.value = true
     error.value = null
     try {
-      const body = typeof payload === 'string' ? { reason: payload } : payload
+      const body: ChallengeClosePayload = typeof payload === 'string'
+        ? { closure_reason: payload }
+        : { closure_reason: payload.closure_reason }
       const response = await apiFetch<Challenge>(`/challenges/${id}/close`, {
         method: 'POST',
         body,

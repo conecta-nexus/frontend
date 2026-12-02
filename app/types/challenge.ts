@@ -121,7 +121,7 @@ export interface ChallengeUpdatePayload {
  * Payload for voluntary challenge closure with mandatory reason (HU-08)
  */
 export interface ChallengeClosePayload {
-  reason: string
+  closure_reason: string
 }
 
 /**

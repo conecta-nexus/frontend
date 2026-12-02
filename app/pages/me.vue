@@ -150,7 +150,8 @@ async function loadMyApplications() {
         } catch {
           detail = null
         }
-        const challengeTitle = await resolveChallengeTitle(item.challenge_id)
+        const challengeTitle = detail?.challenge_title?.trim()
+          || await resolveChallengeTitle(item.challenge_id)
         return {
           id: item.id,
           challenge_id: item.challenge_id,
