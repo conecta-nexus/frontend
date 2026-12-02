@@ -40,7 +40,7 @@ useSeoMeta({
 
 const route = useRoute()
 const toast = useToast()
-const { getChallenge, updateChallenge } = useChallenges()
+const { getChallenge, updateChallenge, getChallengeAttachments } = useChallenges()
 
 const challenge = ref<Challenge | null>(null)
 const attachments = ref<ChallengeAttachment[]>([])
@@ -89,7 +89,15 @@ async function loadChallenge() {
     if (!challengeId.value) throw new Error('El identificador del reto no es válido.')
     const loaded = await getChallenge(challengeId.value)
     challenge.value = loaded
-    attachments.value = [...(loaded.attachments || [])]
+    if (typeof getChallengeAttachments === 'function') {
+      try {
+        attachments.value = await getChallengeAttachments(challengeId.value)
+      } catch {
+        attachments.value = [...(loaded.attachments || [])]
+      }
+    } else {
+      attachments.value = [...(loaded.attachments || [])]
+    }
     if (loaded.status !== 'DRAFT' && loaded.status !== 'OPEN') {
       pageError.value = `El reto está en estado ${loaded.status} y ya no admite modificaciones.`
     }

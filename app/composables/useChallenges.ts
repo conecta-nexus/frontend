@@ -360,6 +360,37 @@ export function useChallenges() {
   }
 
   /**
+   * List attachments with fresh ephemeral signed URLs for an owned challenge (HU-07)
+   */
+  async function getChallengeAttachments(
+    challengeId: string,
+  ): Promise<ChallengeAttachment[]> {
+    loading.value = true
+    error.value = null
+    try {
+      const items = await apiFetch<Array<Omit<ChallengeAttachment, 'challenge_id'> & { challenge_id?: string }>>(
+        `/challenges/${encodeURIComponent(challengeId)}/attachments`,
+        {
+          method: 'GET',
+        },
+      )
+      const normalized = items.map(item => ({
+        ...item,
+        challenge_id: item.challenge_id || challengeId,
+      }))
+      if (currentChallenge.value && currentChallenge.value.id === challengeId) {
+        currentChallenge.value.attachments = normalized
+      }
+      return normalized
+    } catch (err: unknown) {
+      error.value = extractApiErrorMessage(err, 'No se pudieron cargar los archivos adjuntos.')
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  /**
    * Obtain an ephemeral signed URL to download a technical attachment (HU-07)
    */
   async function getAttachmentDownloadUrl(
@@ -443,6 +474,7 @@ export function useChallenges() {
     catalogError,
     fetchCatalog,
     uploadAttachment,
+    getChallengeAttachments,
     getAttachmentDownloadUrl,
     deleteAttachment,
   }

@@ -3,6 +3,7 @@ import type {
   ApplicationAcceptResponse,
   ApplicationStatus,
   CompanyApplicationItem,
+  StudentApplicationDetail,
   StudentApplicationListItem,
 } from '~/types/application'
 import { extractApiErrorMessage } from '~/utils/errors'
@@ -289,6 +290,14 @@ export function useApplications() {
     }
   }
 
+  async function fetchMyApplicationDetail(applicationId: string): Promise<StudentApplicationDetail> {
+    decisionError.value = null
+    return await apiFetch<StudentApplicationDetail>(
+      `/applications/${encodeURIComponent(applicationId)}/`,
+      { method: 'GET' },
+    )
+  }
+
   return {
     submitting,
     error,
@@ -303,6 +312,7 @@ export function useApplications() {
     rejectApplication,
     cancelApplication,
     fetchMyApplications,
+    fetchMyApplicationDetail,
     resetState,
   }
 }

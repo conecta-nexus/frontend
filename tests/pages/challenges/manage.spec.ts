@@ -6,6 +6,7 @@ import type { CompanyChallenge } from '~/components/challenges/CompanyChallengeT
 
 const fetchCompanyChallenges = vi.fn()
 const publishChallenge = vi.fn()
+const fetchChallengeApplications = vi.fn()
 const routerPush = vi.fn()
 const routerReplace = vi.fn()
 const addToast = vi.fn()
@@ -20,6 +21,12 @@ vi.mock('~/composables/useChallenges', () => ({
     error,
     fetchCompanyChallenges,
     publishChallenge,
+  }),
+}))
+
+vi.mock('~/composables/useApplications', () => ({
+  useApplications: () => ({
+    fetchChallengeApplications,
   }),
 }))
 
@@ -292,5 +299,27 @@ describe('Company challenge management page', () => {
 
     expect(fetchCompanyChallenges).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('hydrates missing application counts for published challenges', async () => {
+    const withoutCounts = challenges.map(({ applications_count: _ignored, ...rest }) => rest)
+    fetchCompanyChallenges.mockResolvedValueOnce({
+      items: withoutCounts,
+      total: withoutCounts.length,
+      page: 1,
+      limit: 100,
+      pages: 1,
+    })
+    fetchChallengeApplications.mockResolvedValue([{ id: 'app-1' }])
+
+    const wrapper = createWrapper()
+    await flushPromises()
+
+    expect(fetchChallengeApplications).toHaveBeenCalledWith('open-1')
+    expect(fetchChallengeApplications).toHaveBeenCalledWith('progress-1')
+    expect(fetchChallengeApplications).toHaveBeenCalledWith('closed-1')
+    expect(fetchChallengeApplications).not.toHaveBeenCalledWith('draft-1')
+    const passed = wrapper.getComponent(CompanyChallengeTableStub).props('challenges') as CompanyChallenge[]
+    expect(passed.find(c => c.id === 'open-1')?.applications_count).toBe(1)
   })
 })

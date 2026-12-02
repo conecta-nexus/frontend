@@ -5,6 +5,7 @@ import ChallengeClosureModal from '~/components/challenges/ChallengeClosureModal
 import CompanyChallengeTable, {
   type CompanyChallenge,
 } from '~/components/challenges/CompanyChallengeTable.vue'
+import { useApplications } from '~/composables/useApplications'
 import { useAuth } from '~/composables/useAuth'
 import { useChallenges } from '~/composables/useChallenges'
 import type { ChallengeStatus } from '~/types/challenge'
@@ -53,6 +54,7 @@ const {
   fetchCompanyChallenges,
   publishChallenge: publishSavedDraft,
 } = useChallenges()
+const { fetchChallengeApplications } = useApplications()
 
 const portfolio = ref<CompanyChallenge[]>([])
 const selectedStatus = ref<DashboardStatus>('ALL')
@@ -130,11 +132,40 @@ function tabCount(status: DashboardStatus): number {
   return portfolio.value.filter(challenge => challenge.status === status).length
 }
 
+async function hydrateApplicationCounts(items: CompanyChallenge[]) {
+  if (typeof fetchChallengeApplications !== 'function') return
+  const targets = items.filter(
+    item => item.status !== 'DRAFT' && typeof item.applications_count !== 'number',
+  )
+  if (targets.length === 0) return
+
+  const results = await Promise.allSettled(
+    targets.map(async (item) => {
+      const apps = await fetchChallengeApplications(item.id)
+      return { id: item.id, count: apps.length }
+    }),
+  )
+  const countsById = new Map<string, number>()
+  for (const res of results) {
+    if (res.status === 'fulfilled') {
+      countsById.set(res.value.id, res.value.count)
+    }
+  }
+  if (countsById.size > 0) {
+    portfolio.value = portfolio.value.map(item =>
+      countsById.has(item.id)
+        ? { ...item, applications_count: countsById.get(item.id) }
+        : item,
+    )
+  }
+}
+
 async function loadPortfolio() {
   pageError.value = null
   try {
     const response = await fetchCompanyChallenges({ page: 1, limit: 100 })
     portfolio.value = response.items as CompanyChallenge[]
+    await hydrateApplicationCounts(portfolio.value)
   } catch (loadError: unknown) {
     pageError.value = extractApiErrorMessage(
       loadError,

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
+import MatchContactCard from '~/components/applications/MatchContactCard.vue'
+import { useApplications } from '~/composables/useApplications'
+import type { StudentApplicationDetail, StudentApplicationListItem } from '~/types/application'
 import { extractApiErrorMessage } from '~/utils/errors'
 
 definePageMeta({
@@ -64,6 +67,135 @@ const editWebsite = ref('')
 const editContactName = ref('')
 const editContactPhone = ref('')
 
+// Student applications & match contact reveal state
+const {
+  fetchMyApplications,
+  fetchMyApplicationDetail,
+  cancelApplication,
+} = useApplications()
+
+interface EnrichedStudentApplication {
+  id: string
+  challenge_id: string
+  challenge_title: string | null
+  status: string
+  motivation_letter?: string
+  feedback_reason?: string | null
+  company_contact?: StudentApplicationDetail['company_contact']
+  created_at: string
+  updated_at: string
+}
+
+const myApplications = ref<EnrichedStudentApplication[]>([])
+const loadingMyApplications = ref(false)
+const myApplicationsError = ref('')
+const cancellingApplicationId = ref<string | null>(null)
+const { apiFetch } = useApi()
+
+const APPLICATION_STATUS_META: Record<string, { label: string, badgeClass: string }> = {
+  PENDING: {
+    label: 'Pendiente',
+    badgeClass: 'bg-pastel-yellow text-neutral-900 border-neutral-900',
+  },
+  UNDER_REVIEW: {
+    label: 'En revisión',
+    badgeClass: 'bg-pastel-blue text-neutral-900 border-neutral-900',
+  },
+  ACCEPTED: {
+    label: 'Aceptada',
+    badgeClass: 'bg-pastel-mint text-neutral-900 border-neutral-900',
+  },
+  REJECTED: {
+    label: 'Rechazada',
+    badgeClass: 'bg-red-100 text-red-900 border-red-700 dark:bg-red-950/50 dark:text-red-200',
+  },
+  CANCELLED: {
+    label: 'Cancelada',
+    badgeClass: 'bg-neutral-200 text-neutral-800 border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200',
+  },
+}
+
+function getApplicationStatusMeta(status: string) {
+  return APPLICATION_STATUS_META[status] || {
+    label: status,
+    badgeClass: 'bg-canvas text-text-main border-neutral-900',
+  }
+}
+
+async function resolveChallengeTitle(challengeId: string): Promise<string | null> {
+  try {
+    const challenge = await apiFetch<{ title?: string }>(
+      `/challenges/catalog/${encodeURIComponent(challengeId)}`,
+      { method: 'GET' },
+    )
+    return typeof challenge?.title === 'string' && challenge.title.trim()
+      ? challenge.title.trim()
+      : null
+  } catch {
+    return null
+  }
+}
+
+async function loadMyApplications() {
+  if (userRole.value !== 'STUDENT') return
+  loadingMyApplications.value = true
+  myApplicationsError.value = ''
+  try {
+    const list: StudentApplicationListItem[] = await fetchMyApplications()
+    const enriched = await Promise.all(
+      list.map(async (item): Promise<EnrichedStudentApplication> => {
+        let detail: StudentApplicationDetail | null = null
+        try {
+          detail = await fetchMyApplicationDetail(item.id)
+        } catch {
+          detail = null
+        }
+        const challengeTitle = await resolveChallengeTitle(item.challenge_id)
+        return {
+          id: item.id,
+          challenge_id: item.challenge_id,
+          challenge_title: challengeTitle,
+          status: detail?.status ?? item.status,
+          motivation_letter: detail?.motivation_letter,
+          feedback_reason: detail?.feedback_reason ?? null,
+          company_contact: detail?.company_contact ?? null,
+          created_at: detail?.created_at ?? item.created_at,
+          updated_at: detail?.updated_at ?? item.updated_at,
+        }
+      }),
+    )
+    myApplications.value = enriched
+  } catch (err: unknown) {
+    myApplicationsError.value = extractApiErrorMessage(
+      err,
+      'No fue posible cargar el historial de tus postulaciones.',
+    )
+  } finally {
+    loadingMyApplications.value = false
+  }
+}
+
+async function handleCancelApplication(applicationId: string) {
+  if (cancellingApplicationId.value) return
+  cancellingApplicationId.value = applicationId
+  try {
+    const updated = await cancelApplication(applicationId)
+    myApplications.value = myApplications.value.map(item =>
+      item.id === applicationId
+        ? { ...item, status: updated.status, updated_at: updated.updated_at }
+        : item,
+    )
+    triggerToast('Tu postulación fue cancelada correctamente.', 'success')
+  } catch (err: unknown) {
+    triggerToast(
+      extractApiErrorMessage(err, 'No fue posible cancelar la postulación.'),
+      'error',
+    )
+  } finally {
+    cancellingApplicationId.value = null
+  }
+}
+
 // Toast notification state
 const toastMessage = ref('')
 const toastType = ref<'success' | 'error' | 'info'>('info')
@@ -86,6 +218,15 @@ onMounted(async () => {
     await fetchConsent()
   }
   initEditFields()
+  if (userRole.value === 'STUDENT') {
+    await loadMyApplications()
+  }
+})
+
+watch(userRole, async (role, prev) => {
+  if (role === 'STUDENT' && prev !== 'STUDENT' && myApplications.value.length === 0) {
+    await loadMyApplications()
+  }
 })
 
 function initEditFields() {
@@ -246,6 +387,7 @@ function formatDate(isoDate?: string | null): string {
     return new Date(isoDate).toLocaleString('es-CO', {
       dateStyle: 'medium',
       timeStyle: 'short',
+      timeZone: 'America/Bogota',
     })
   } catch {
     return isoDate
@@ -753,6 +895,139 @@ function formatDate(isoDate?: string | null): string {
                 </button>
               </div>
             </template>
+          </section>
+
+          <!-- ================= MIS POSTULACIONES (ESTUDIANTE) ================= -->
+          <section
+            v-if="userRole === 'STUDENT'"
+            data-testid="student-applications-section"
+            class="bg-surface border-2 border-neutral-900 dark:border-neutral-700 rounded-3xl p-6 sm:p-8 shadow-[5px_5px_0px_0px_rgba(0,0,0,1)] dark:shadow-[5px_5px_0px_0px_rgba(255,255,255,0.15)] space-y-5"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-border-subtle pb-4">
+              <div>
+                <h3 class="text-lg sm:text-xl font-black text-text-main tracking-tight">
+                  Mis Postulaciones a Retos
+                </h3>
+                <p class="text-xs text-text-muted font-medium mt-0.5">
+                  Seguimiento de tus postulaciones activas, historial y contactos empresariales habilitados.
+                </p>
+              </div>
+              <button
+                type="button"
+                class="text-xs font-black px-3.5 py-1.5 rounded-xl bg-surface hover:bg-neutral-100 dark:hover:bg-neutral-800 text-text-main border-2 border-neutral-900 dark:border-neutral-700 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] disabled:opacity-60 transition-all"
+                :disabled="loadingMyApplications"
+                @click="loadMyApplications"
+              >
+                {{ loadingMyApplications ? 'Actualizando...' : 'Actualizar' }}
+              </button>
+            </div>
+
+            <div
+              v-if="loadingMyApplications"
+              class="p-6 text-center text-sm font-bold text-text-muted"
+            >
+              Cargando historial de postulaciones...
+            </div>
+
+            <div
+              v-else-if="myApplicationsError"
+              class="p-4 rounded-2xl bg-red-100 dark:bg-red-950/40 border-2 border-red-500 text-sm font-bold text-red-900 dark:text-red-200 flex items-center justify-between gap-3"
+            >
+              <span>{{ myApplicationsError }}</span>
+              <button
+                type="button"
+                class="px-3 py-1.5 rounded-xl border-2 border-neutral-900 bg-white text-neutral-900 text-xs font-black shrink-0"
+                @click="loadMyApplications"
+              >
+                Reintentar
+              </button>
+            </div>
+
+            <div
+              v-else-if="myApplications.length === 0"
+              class="p-6 rounded-2xl border-2 border-dashed border-neutral-400 dark:border-neutral-700 bg-canvas text-center space-y-3"
+            >
+              <p class="text-sm font-bold text-text-main">
+                Aún no has enviado postulaciones a retos empresariales.
+              </p>
+              <NuxtLink
+                to="/challenges"
+                class="inline-flex items-center justify-center rounded-xl border-2 border-neutral-900 bg-institutional-500 px-4 py-2 text-xs font-black text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+              >
+                Explorar retos disponibles
+              </NuxtLink>
+            </div>
+
+            <div
+              v-else
+              class="space-y-4"
+            >
+              <article
+                v-for="application in myApplications"
+                :key="application.id"
+                class="rounded-2xl border-2 border-neutral-900 dark:border-neutral-700 bg-canvas p-5 space-y-4"
+              >
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="space-y-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black border"
+                        :class="getApplicationStatusMeta(application.status).badgeClass"
+                      >
+                        {{ getApplicationStatusMeta(application.status).label }}
+                      </span>
+                      <span class="text-xs font-semibold text-text-muted">
+                        Enviada el {{ formatDate(application.created_at) }}
+                      </span>
+                    </div>
+                    <h4 class="text-base font-black text-text-main truncate">
+                      {{ application.challenge_title || `Postulación #${application.id.slice(0, 8)}` }}
+                    </h4>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-2">
+                    <NuxtLink
+                      v-if="application.status === 'PENDING' || application.status === 'UNDER_REVIEW'"
+                      :to="`/challenges/${application.challenge_id}`"
+                      class="rounded-xl border-2 border-neutral-900 bg-surface px-3 py-1.5 text-xs font-black text-text-main hover:bg-neutral-100 dark:border-neutral-600 dark:hover:bg-neutral-800"
+                    >
+                      Ver reto
+                    </NuxtLink>
+                    <button
+                      v-if="application.status === 'PENDING'"
+                      type="button"
+                      :disabled="cancellingApplicationId === application.id"
+                      class="rounded-xl border-2 border-institutional-700 bg-institutional-50 px-3 py-1.5 text-xs font-black text-institutional-700 hover:bg-institutional-100 disabled:opacity-60 dark:border-institutional-500 dark:bg-institutional-950/40 dark:text-institutional-300"
+                      @click="handleCancelApplication(application.id)"
+                    >
+                      {{ cancellingApplicationId === application.id ? 'Cancelando...' : 'Cancelar postulación' }}
+                    </button>
+                  </div>
+                </div>
+
+                <p
+                  v-if="application.motivation_letter"
+                  class="text-xs sm:text-sm text-text-muted leading-relaxed line-clamp-3"
+                >
+                  {{ application.motivation_letter }}
+                </p>
+
+                <div
+                  v-if="application.status === 'REJECTED' && application.feedback_reason"
+                  class="rounded-xl border-2 border-red-400 bg-red-50 dark:bg-red-950/30 p-3.5 text-xs sm:text-sm text-red-900 dark:text-red-200"
+                >
+                  <span class="font-black">Retroalimentación de la empresa:</span>
+                  {{ application.feedback_reason }}
+                </div>
+
+                <MatchContactCard
+                  v-if="application.status === 'ACCEPTED' && application.company_contact"
+                  :contact="application.company_contact"
+                  counterpart-type="COMPANY"
+                  :challenge-title="application.challenge_title"
+                />
+              </article>
+            </div>
           </section>
 
           <!-- ================= VISTA EMPRESA ================= -->

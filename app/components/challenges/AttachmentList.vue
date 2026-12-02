@@ -65,6 +65,18 @@ function fileTypeLabel(mimeType: string): string {
   return 'ARCHIVO'
 }
 
+function triggerDirectDownload(url: string, fileName: string) {
+  const link = document.createElement('a')
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.download = fileName
+  link.style.display = 'none'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+}
+
 async function handleDownload(attachment: ChallengeAttachment) {
   if (downloadingId.value) return
 
@@ -86,10 +98,11 @@ async function handleDownload(attachment: ChallengeAttachment) {
     if (!downloadUrl) {
       throw new Error('El servicio no devolvió un enlace de descarga válido.')
     }
-    if (!previewWindow) {
-      throw new Error('El navegador bloqueó la nueva pestaña de descarga.')
+    if (previewWindow) {
+      previewWindow.location.href = downloadUrl
+    } else {
+      triggerDirectDownload(downloadUrl, attachment.file_name)
     }
-    previewWindow.location.href = downloadUrl
   } catch (error: unknown) {
     previewWindow?.close()
     toast.add({
@@ -255,7 +268,20 @@ async function confirmDeletion() {
         </div>
 
         <div class="flex shrink-0 items-center gap-2 sm:justify-end">
+          <a
+            v-if="attachment.download_url"
+            :href="attachment.download_url"
+            :download="attachment.file_name"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-neutral-900 bg-white px-4 py-2 text-xs font-black text-neutral-900 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all hover:-translate-y-0.5 sm:flex-none dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100 dark:shadow-none"
+            :aria-label="`Descargar ${attachment.file_name}`"
+          >
+            <span aria-hidden="true">↓</span>
+            Descargar
+          </a>
           <button
+            v-else
             type="button"
             class="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-neutral-900 bg-white px-4 py-2 text-xs font-black text-neutral-900 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 sm:flex-none dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100 dark:shadow-none"
             :disabled="downloadingId === attachment.id"

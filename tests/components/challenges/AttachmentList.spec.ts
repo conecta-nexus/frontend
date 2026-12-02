@@ -104,29 +104,36 @@ describe('AttachmentList', () => {
     )
   })
 
-  it('uses the signed URL included in a public catalog attachment', async () => {
-    const previewWindow = {
-      opener: {},
-      location: { href: 'about:blank' },
-      close: vi.fn(),
-    }
-    vi.spyOn(window, 'open').mockReturnValue(previewWindow as unknown as Window)
+  it('renders a direct signed download anchor when download_url is present', async () => {
     const publicAttachment: ChallengeAttachment = {
       ...attachments[0]!,
       download_url: 'https://storage.example.com/signed/public-catalog-file',
     }
     const wrapper = createWrapper([publicAttachment], false)
 
+    const link = wrapper.get('a[aria-label="Descargar technical-specification.pdf"]')
+    expect(link.attributes('href')).toBe('https://storage.example.com/signed/public-catalog-file')
+    expect(link.attributes('target')).toBe('_blank')
+    expect(link.attributes('download')).toBe('technical-specification.pdf')
+    expect(challengeMocks.getAttachmentDownloadUrl).not.toHaveBeenCalled()
+  })
+
+  it('falls back to a dynamic anchor click when window.open is blocked', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const wrapper = createWrapper()
+
     await wrapper
       .get('[aria-label="Descargar technical-specification.pdf"]')
       .trigger('click')
     await flushPromises()
 
-    expect(challengeMocks.getAttachmentDownloadUrl).not.toHaveBeenCalled()
-    expect(previewWindow.opener).toBeNull()
-    expect(previewWindow.location.href).toBe(
-      'https://storage.example.com/signed/public-catalog-file',
+    expect(challengeMocks.getAttachmentDownloadUrl).toHaveBeenCalledWith(
+      'challenge-1',
+      'attachment-pdf',
     )
+    expect(clickSpy).toHaveBeenCalledOnce()
+    expect(addToast).not.toHaveBeenCalled()
   })
 
   it('closes the preview tab and shows feedback when download fails', async () => {
