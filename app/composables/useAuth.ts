@@ -165,6 +165,9 @@ export function useAuth() {
   async function refreshTokens(): Promise<boolean> {
     const currentRefreshToken = refreshToken.value
     if (!currentRefreshToken) return false
+    if (import.meta.server && baseUrl.startsWith('/')) {
+      return false
+    }
 
     const startEpoch = sessionGeneration.value
     if (

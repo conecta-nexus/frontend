@@ -292,7 +292,7 @@ function formatDate(isoDate?: string | null): string {
 
     <!-- Indicador de Carga Inicial -->
     <div
-      v-if="isInitializing"
+      v-if="isInitializing || !user"
       class="text-center py-20 space-y-4"
     >
       <div class="inline-block w-12 h-12 border-4 border-institutional-500 border-t-transparent rounded-full animate-spin" />
@@ -360,7 +360,7 @@ function formatDate(isoDate?: string | null): string {
                 class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border-2 border-neutral-900 dark:border-neutral-700 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] mb-1"
                 :class="userRole === 'STUDENT' ? 'bg-pastel-blue text-neutral-900' : 'bg-pastel-coral text-neutral-900'"
               >
-                {{ userRole === 'STUDENT' ? 'Estudiante UFPS' : userRole === 'COMPANY' ? 'Empresa Aliada' : 'Administrador' }}
+                {{ userRole === 'STUDENT' ? 'Estudiante UFPS' : userRole === 'COMPANY' ? 'Empresa Aliada' : userRole === 'ADMIN' ? 'Administrador' : '' }}
               </div>
               <h2 class="text-lg sm:text-xl font-black text-text-main break-words">
                 {{ studentProfile?.full_name || companyProfile?.business_name || user?.email }}

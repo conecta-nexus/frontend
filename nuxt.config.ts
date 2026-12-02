@@ -7,6 +7,7 @@ export default defineNuxtConfig({
     fallback: 'light',
   },
   runtimeConfig: {
+    ssrApiBase: process.env.NUXT_SSR_API_BASE || '',
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:8080/api/v1',
     },
