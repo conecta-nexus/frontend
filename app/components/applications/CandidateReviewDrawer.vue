@@ -147,6 +147,15 @@ async function confirmAcceptance() {
 
 function handleRejected(payload: { applicationId: string; feedback_reason: string }) {
   if (!props.challenge) return
+  applications.value = applications.value.map(item =>
+    item.id === payload.applicationId
+      ? {
+          ...item,
+          status: 'REJECTED',
+          feedback_reason: payload.feedback_reason,
+        }
+      : item,
+  )
   emit('rejected', {
     challengeId: props.challenge.id,
     applicationId: payload.applicationId,

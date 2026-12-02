@@ -12,11 +12,18 @@ useHead({
   ],
 })
 
-type UserRole = 'student' | 'company'
-const activeRole = ref<UserRole>('student')
-
+type UserRole = 'student' | 'company' | 'admin'
 const route = useRoute()
-const { login } = useAuth()
+const initialRoleParam = typeof route.query.role === 'string' ? route.query.role.toLowerCase() : ''
+const activeRole = ref<UserRole>(
+  initialRoleParam === 'admin'
+    ? 'admin'
+    : initialRoleParam === 'company'
+      ? 'company'
+      : 'student',
+)
+
+const { login, userRole } = useAuth()
 
 // Form states
 const email = ref('')
@@ -81,10 +88,11 @@ async function handleLogin() {
 
     loginSuccess.value = true
 
-    // Give visual feedback and navigate to /me landing page
+    // Give visual feedback and navigate according to authenticated role
     setTimeout(async () => {
-      const target = (route.query.redirect as string) || '/me'
-      await navigateTo(target)
+      const redirectParam = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+      const defaultTarget = userRole.value === 'ADMIN' ? '/moderation' : '/me'
+      await navigateTo(redirectParam || defaultTarget)
     }, 600)
   } catch (err: unknown) {
     triggerError(extractApiErrorMessage(err, 'No fue posible iniciar sesión. Verifica tus credenciales e inténtalo nuevamente.'))
@@ -196,7 +204,7 @@ async function handleLogin() {
           <div
             role="tablist"
             aria-label="Selecciona tipo de usuario"
-            class="grid grid-cols-2 gap-2 p-1.5 bg-neutral-100 dark:bg-neutral-900/80 border-2 border-neutral-900 dark:border-neutral-700 rounded-2xl mb-7"
+            class="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1.5 bg-neutral-100 dark:bg-neutral-900/80 border-2 border-neutral-900 dark:border-neutral-700 rounded-2xl mb-7"
           >
             <button
               id="tab-login-student"
@@ -204,7 +212,7 @@ async function handleLogin() {
               role="tab"
               :aria-selected="activeRole === 'student'"
               aria-controls="panel-login"
-              class="py-3 px-3 rounded-xl font-black text-sm sm:text-base flex items-center justify-center gap-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500"
+              class="py-3 px-3 rounded-xl font-black text-sm flex items-center justify-center gap-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500"
               :class="[
                 activeRole === 'student'
                   ? 'bg-pastel-blue dark:bg-pastel-blue/30 text-neutral-900 dark:text-neutral-50 border-2 border-neutral-900 dark:border-neutral-600 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] dark:shadow-[3px_3px_0px_0px_rgba(255,255,255,0.15)]'
@@ -212,7 +220,7 @@ async function handleLogin() {
               ]"
               @click="switchRole('student')"
             >
-              <span>🎓 Estudiante UFPS</span>
+              <span>🎓 Estudiante</span>
             </button>
 
             <button
@@ -221,7 +229,7 @@ async function handleLogin() {
               role="tab"
               :aria-selected="activeRole === 'company'"
               aria-controls="panel-login"
-              class="py-3 px-3 rounded-xl font-black text-sm sm:text-base flex items-center justify-center gap-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500"
+              class="py-3 px-3 rounded-xl font-black text-sm flex items-center justify-center gap-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500"
               :class="[
                 activeRole === 'company'
                   ? 'bg-pastel-coral dark:bg-pastel-coral/30 text-neutral-900 dark:text-neutral-50 border-2 border-neutral-900 dark:border-neutral-600 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] dark:shadow-[3px_3px_0px_0px_rgba(255,255,255,0.15)]'
@@ -229,7 +237,24 @@ async function handleLogin() {
               ]"
               @click="switchRole('company')"
             >
-              <span>🏢 Empresa o PYME</span>
+              <span>🏢 Empresa</span>
+            </button>
+
+            <button
+              id="tab-login-admin"
+              type="button"
+              role="tab"
+              :aria-selected="activeRole === 'admin'"
+              aria-controls="panel-login"
+              class="py-3 px-3 rounded-xl font-black text-sm flex items-center justify-center gap-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500"
+              :class="[
+                activeRole === 'admin'
+                  ? 'bg-pastel-yellow dark:bg-amber-900/50 text-neutral-900 dark:text-neutral-50 border-2 border-neutral-900 dark:border-neutral-600 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] dark:shadow-[3px_3px_0px_0px_rgba(255,255,255,0.15)]'
+                  : 'text-text-muted hover:text-text-main border-2 border-transparent'
+              ]"
+              @click="switchRole('admin')"
+            >
+              <span>🛡️ Administrador</span>
             </button>
           </div>
 
@@ -270,15 +295,22 @@ async function handleLogin() {
           <form
             id="panel-login"
             role="tabpanel"
-            :aria-labelledby="activeRole === 'student' ? 'tab-login-student' : 'tab-login-company'"
+            :aria-labelledby="activeRole === 'student' ? 'tab-login-student' : activeRole === 'company' ? 'tab-login-company' : 'tab-login-admin'"
             class="space-y-5"
             @submit.prevent="handleLogin"
           >
+            <div
+              v-if="activeRole === 'admin'"
+              class="rounded-2xl border-2 border-neutral-900 bg-pastel-yellow/60 px-4 py-3 text-xs font-bold text-neutral-900 dark:border-neutral-600 dark:bg-amber-950/40 dark:text-amber-100"
+            >
+              Acceso exclusivo para moderación institucional y auditoría administrativa.
+            </div>
+
             <!-- Campo Correo -->
             <div class="space-y-2">
               <div class="flex items-center justify-between">
                 <label for="login-email" class="block text-sm font-black text-text-main uppercase tracking-wide">
-                  {{ activeRole === 'student' ? 'Correo Institucional UFPS' : 'Correo Corporativo o NIT' }}
+                  {{ activeRole === 'student' ? 'Correo Institucional UFPS' : activeRole === 'admin' ? 'Correo Administrador UFPS' : 'Correo Corporativo o NIT' }}
                 </label>
                 <span v-if="activeRole === 'student'" class="text-xs font-black text-institutional-500">
                   @ufps.edu.co
@@ -287,10 +319,10 @@ async function handleLogin() {
               <input
                 id="login-email"
                 v-model="email"
-                :type="activeRole === 'student' ? 'email' : 'text'"
+                :type="activeRole === 'student' || activeRole === 'admin' ? 'email' : 'text'"
                 required
                 autocomplete="username"
-                :placeholder="activeRole === 'student' ? 'nombre.apellido@ufps.edu.co' : 'contacto@empresa.com o NIT'"
+                :placeholder="activeRole === 'student' ? 'nombre.apellido@ufps.edu.co' : activeRole === 'admin' ? 'admin.moderacion@ufps.edu.co' : 'contacto@empresa.com o NIT'"
                 class="w-full px-4 py-3 rounded-2xl bg-canvas border-2 border-neutral-900 dark:border-neutral-700 text-text-main placeholder:text-text-muted/60 font-semibold text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500 transition-all"
                 :class="{ 'border-red-500 focus-visible:ring-red-500': activeRole === 'student' && email && !isStudentEmailValid }"
               >
@@ -361,7 +393,7 @@ async function handleLogin() {
               class="w-full mt-2 py-4 rounded-2xl bg-institutional-500 hover:bg-institutional-600 active:scale-[0.99] disabled:opacity-70 text-white font-black text-base sm:text-lg border-2 border-neutral-900 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:shadow-none hover:translate-x-[2px] hover:translate-y-[2px] transition-all flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
             >
               <span v-if="!isSubmitting">
-                {{ activeRole === 'student' ? 'Iniciar Sesión como Estudiante' : 'Iniciar Sesión como Empresa' }}
+                {{ activeRole === 'student' ? 'Iniciar Sesión como Estudiante' : activeRole === 'admin' ? 'Iniciar Sesión como Administrador' : 'Iniciar Sesión como Empresa' }}
               </span>
               <span v-else>Validando credenciales...</span>
               <svg v-if="!isSubmitting" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

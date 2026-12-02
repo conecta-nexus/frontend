@@ -463,6 +463,13 @@ function formatDate(isoDate?: string | null): string {
 
         <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto lg:shrink-0">
           <NuxtLink
+            v-if="userRole === 'ADMIN'"
+            to="/moderation"
+            class="flex-1 sm:flex-none rounded-xl border-2 border-neutral-900 bg-pastel-yellow px-4 py-2.5 text-center text-sm font-black text-neutral-900 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-institutional-500 dark:border-neutral-700"
+          >
+            Panel de Moderación
+          </NuxtLink>
+          <NuxtLink
             v-if="userRole === 'COMPANY'"
             to="/challenges/manage"
             class="flex-1 sm:flex-none rounded-xl border-2 border-neutral-900 bg-institutional-600 px-4 py-2.5 text-center text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-institutional-500 dark:border-neutral-700"
@@ -493,15 +500,15 @@ function formatDate(isoDate?: string | null): string {
           <div class="text-center space-y-3.5">
             <div
               class="w-20 h-20 sm:w-24 sm:h-24 mx-auto rounded-3xl border-2 border-neutral-900 dark:border-neutral-700 flex items-center justify-center text-4xl sm:text-5xl font-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]"
-              :class="userRole === 'STUDENT' ? 'bg-pastel-blue dark:bg-pastel-blue/30' : 'bg-pastel-coral dark:bg-pastel-coral/30'"
+              :class="userRole === 'STUDENT' ? 'bg-pastel-blue dark:bg-pastel-blue/30' : userRole === 'ADMIN' ? 'bg-pastel-yellow dark:bg-amber-900/50' : 'bg-pastel-coral dark:bg-pastel-coral/30'"
             >
-              {{ userRole === 'STUDENT' ? '🎓' : '🏢' }}
+              {{ userRole === 'STUDENT' ? '🎓' : userRole === 'ADMIN' ? '🛡️' : '🏢' }}
             </div>
 
             <div class="space-y-1">
               <div
                 class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border-2 border-neutral-900 dark:border-neutral-700 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] mb-1"
-                :class="userRole === 'STUDENT' ? 'bg-pastel-blue text-neutral-900' : 'bg-pastel-coral text-neutral-900'"
+                :class="userRole === 'STUDENT' ? 'bg-pastel-blue text-neutral-900' : userRole === 'ADMIN' ? 'bg-pastel-yellow text-neutral-900' : 'bg-pastel-coral text-neutral-900'"
               >
                 {{ userRole === 'STUDENT' ? 'Estudiante UFPS' : userRole === 'COMPANY' ? 'Empresa Aliada' : userRole === 'ADMIN' ? 'Administrador' : '' }}
               </div>
@@ -526,7 +533,7 @@ function formatDate(isoDate?: string | null): string {
             <div class="flex items-center justify-between">
               <span class="font-bold text-text-muted">Rol en Plataforma</span>
               <span class="font-bold text-text-main">
-                {{ userRole === 'STUDENT' ? 'Postulante a Retos' : 'Publicador de Retos' }}
+                {{ userRole === 'STUDENT' ? 'Postulante a Retos' : userRole === 'ADMIN' ? 'Moderador Institucional' : 'Publicador de Retos' }}
               </span>
             </div>
 
@@ -1249,6 +1256,41 @@ function formatDate(isoDate?: string | null): string {
                 </button>
               </div>
             </template>
+          </section>
+
+          <!-- ================= VISTA ADMINISTRADOR ================= -->
+          <section
+            v-else-if="userRole === 'ADMIN'"
+            data-testid="admin-console-card"
+            class="bg-surface border-2 border-neutral-900 dark:border-neutral-700 rounded-3xl p-6 sm:p-8 shadow-[5px_5px_0px_0px_rgba(0,0,0,1)] dark:shadow-[5px_5px_0px_0px_rgba(255,255,255,0.15)] space-y-5"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b-2 border-border-subtle pb-4">
+              <div>
+                <h3 class="text-lg sm:text-xl font-black text-text-main tracking-tight">
+                  Consola de Moderación y Auditoría
+                </h3>
+                <p class="text-xs text-text-muted font-medium mt-0.5">
+                  Supervisa la bitácora inmutable de seguridad, suspende retos irregulares y desactiva cuentas cuando aplique.
+                </p>
+              </div>
+              <NuxtLink
+                to="/moderation"
+                class="inline-flex items-center gap-2 rounded-xl border-2 border-neutral-900 bg-institutional-500 px-5 py-2.5 text-sm font-black text-white shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] transition-all hover:bg-institutional-600"
+              >
+                <span>Abrir Panel de Moderación</span>
+                <span>→</span>
+              </NuxtLink>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div class="p-4 rounded-2xl bg-canvas border border-border-subtle space-y-1">
+                <div class="text-xs font-black text-text-muted uppercase tracking-wider">Alcances RBAC Activos</div>
+                <div class="text-sm font-bold text-text-main">moderation, audit:read, challenge:moderate, user:status:write</div>
+              </div>
+              <div class="p-4 rounded-2xl bg-canvas border border-border-subtle space-y-1">
+                <div class="text-xs font-black text-text-muted uppercase tracking-wider">Acceso Directo</div>
+                <div class="text-sm font-bold text-text-main font-mono">/moderation</div>
+              </div>
+            </div>
           </section>
 
           <!-- Tarjeta de Cumplimiento Legal (Habeas Data Ley 1581) -->

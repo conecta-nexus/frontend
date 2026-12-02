@@ -174,4 +174,15 @@ describe('/me student applications & match contact reveal', () => {
     expect(cancelApplication).toHaveBeenCalledWith('app-pending-1')
     expect(section.text()).toContain('Cancelada')
   })
+
+  it('renders the admin moderation console shortcut when authenticated as ADMIN', async () => {
+    userRole.value = 'ADMIN'
+    const wrapper = mountMePage()
+    await flushPromises()
+
+    const adminCard = wrapper.get('[data-testid="admin-console-card"]')
+    expect(adminCard.text()).toContain('Consola de Moderación y Auditoría')
+    expect(adminCard.find('a[href="/moderation"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="student-applications-section"]').exists()).toBe(false)
+  })
 })
