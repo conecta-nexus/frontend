@@ -49,6 +49,25 @@ describe('MatchContactCard', () => {
     expect(telLink.exists()).toBe(true)
   })
 
+  it('renders backend company_contact.name as Responsable when contact_person is absent', () => {
+    wrapper = mount(MatchContactCard, {
+      props: {
+        counterpartType: 'COMPANY',
+        contact: {
+          business_name: 'Innovatech Cúcuta SAS',
+          name: 'Mateo Rojas',
+          email: 'contacto@innovatech-e2e.co',
+          phone: '3125550199',
+        },
+      },
+    })
+
+    expect(wrapper.text()).toContain('Innovatech Cúcuta SAS')
+    expect(wrapper.text()).toContain('Responsable: Mateo Rojas')
+    expect(wrapper.text()).toContain('contacto@innovatech-e2e.co')
+    expect(wrapper.text()).toContain('3125550199')
+  })
+
   it('copies email and phone to clipboard and shows temporary ¡Copiado! confirmation', async () => {
     wrapper = mount(MatchContactCard, {
       props: {

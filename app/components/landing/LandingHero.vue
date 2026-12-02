@@ -131,7 +131,7 @@
         <div class="mt-10 md:mt-12 flex flex-wrap items-center justify-center gap-5 sm:gap-6">
           <!-- Acción Primaria: Explorar Retos -->
           <NuxtLink
-            to="/#retos"
+            to="/challenges"
             class="group inline-flex items-center gap-3 px-9 sm:px-11 py-4 sm:py-5 rounded-full bg-institutional-500 hover:bg-institutional-600 active:scale-95 text-white font-black text-lg sm:text-xl border-2 border-neutral-900 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:shadow-none hover:translate-x-[2px] hover:translate-y-[2px] transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-institutional-500/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
           >
             <span>Ver Retos Disponibles</span>
@@ -142,7 +142,7 @@
 
           <!-- Acción Secundaria: Publicar Reto Empresa -->
           <NuxtLink
-            to="/auth/register"
+            to="/auth/register?role=company"
             class="group inline-flex items-center gap-3 px-9 sm:px-11 py-4 sm:py-5 rounded-full bg-surface hover:bg-pastel-coral/20 active:scale-95 text-text-main font-black text-lg sm:text-xl border-2 border-neutral-900 dark:border-neutral-700 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:shadow-none hover:translate-x-[2px] hover:translate-y-[2px] transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-institutional-500/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
           >
             <span>Publicar Problemática PYME</span>

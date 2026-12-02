@@ -12,7 +12,7 @@ function encodeBase64Url(payload: Record<string, unknown>): string {
     .replace(/=+$/g, '')
 }
 
-function makeJwt(claims: { sub: string, email: string, role: 'STUDENT' | 'COMPANY' }): string {
+function makeJwt(claims: { sub: string, email: string, role: 'STUDENT' | 'COMPANY' | 'ADMIN' }): string {
   const header = encodeBase64Url({ alg: 'RS256', typ: 'JWT' })
   const body = encodeBase64Url({
     ...claims,
@@ -406,5 +406,22 @@ describe('useAuth and useApi real session isolation (A-01)', () => {
     expect(auth.accessToken.value).toBeNull()
     expect(auth.refreshToken.value).toBeNull()
     expect(navigateToMock).toHaveBeenCalledWith('/auth/login')
+  })
+
+  it('skips consent and profile endpoints when authenticated as ADMIN', async () => {
+    const adminToken = makeJwt({ sub: 'admin-1', email: 'admin@ufps.edu.co', role: 'ADMIN' })
+    fetchMock.mockResolvedValueOnce({
+      access_token: adminToken,
+      refresh_token: 'admin-refresh',
+      token_type: 'bearer',
+      expires_in: 900,
+    })
+
+    const auth = useAuth()
+    await auth.login({ email: 'admin@ufps.edu.co', password: 'AdminPassword1!' })
+
+    expect(auth.userRole.value).toBe('ADMIN')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost:8080/api/v1/auth/login')
   })
 })

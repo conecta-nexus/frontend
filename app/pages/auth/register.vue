@@ -14,7 +14,8 @@ useHead({
 })
 
 type UserRole = 'student' | 'company'
-const activeRole = ref<UserRole>('student')
+const route = useRoute()
+const activeRole = ref<UserRole>(route.query.role === 'company' ? 'company' : 'student')
 
 const { registerStudent, registerCompany } = useAuth()
 

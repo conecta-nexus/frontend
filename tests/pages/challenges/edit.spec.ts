@@ -6,6 +6,7 @@ import type { Challenge, ChallengeCreatePayload } from '~/types/challenge'
 
 const getChallenge = vi.fn()
 const updateChallenge = vi.fn()
+const getChallengeAttachments = vi.fn()
 const navigateTo = vi.fn()
 const addToast = vi.fn()
 const userRole = ref<'COMPANY' | 'STUDENT'>('COMPANY')
@@ -15,7 +16,7 @@ const route = reactive({
 })
 
 vi.mock('~/composables/useChallenges', () => ({
-  useChallenges: () => ({ getChallenge, updateChallenge }),
+  useChallenges: () => ({ getChallenge, updateChallenge, getChallengeAttachments }),
 }))
 vi.mock('~/composables/useAuth', () => ({
   useAuth: () => ({ userRole }),
@@ -95,6 +96,7 @@ describe('edit company challenge page', () => {
     route.params.id = 'challenge-1'
     route.query = {}
     getChallenge.mockResolvedValue(challenge)
+    getChallengeAttachments.mockResolvedValue(challenge.attachments)
     updateChallenge.mockResolvedValue({ ...challenge, title: edited.title })
     vi.stubGlobal('definePageMeta', vi.fn())
     vi.stubGlobal('useSeoMeta', vi.fn())

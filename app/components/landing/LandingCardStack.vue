@@ -226,7 +226,7 @@ const filteredChallenges = computed(() => {
               ¿Tu empresa o PYME tiene una problemática en esta área tecnológica? Plantea un reto para que los estudiantes de ingeniería lo desarrollen este semestre.
             </p>
             <NuxtLink
-              to="/empresas"
+              to="/auth/register?role=company"
               class="inline-flex items-center gap-2 mt-6 px-6 py-3 rounded-full bg-institutional-500 hover:bg-institutional-600 text-white text-sm font-black border-2 border-neutral-900 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500 focus-visible:ring-offset-2"
             >
               <span>Proponer Reto Empresarial</span>

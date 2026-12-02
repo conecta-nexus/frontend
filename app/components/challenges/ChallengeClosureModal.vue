@@ -61,7 +61,7 @@ async function confirmClosure() {
   submitting.value = true
   try {
     const updatedChallenge = await closeChallenge(selectedChallengeId.value, {
-      reason: normalizedReason.value,
+      closure_reason: normalizedReason.value,
     })
     toast.add({
       title: 'Reto cerrado',

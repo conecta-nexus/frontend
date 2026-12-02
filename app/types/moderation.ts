@@ -41,3 +41,32 @@ export interface SuspensionActionResponse {
   audit_log: AuditLogEntry
   target: Record<string, unknown>
 }
+
+export type ModerationUserRole = 'STUDENT' | 'COMPANY' | 'ADMIN'
+
+export interface ModerationUserItem {
+  id: string
+  email: string
+  role: ModerationUserRole | string
+  is_active: boolean
+  is_email_verified: boolean
+  created_at: string
+  display_name: string | null
+  subtitle: string | null
+}
+
+export interface ModerationUserQueryFilters {
+  q?: string
+  role?: ModerationUserRole | ''
+  is_active?: 'true' | 'false' | ''
+  page?: number
+  page_size?: number
+}
+
+export interface PaginatedModerationUserResponse {
+  count: number
+  page: number
+  page_size: number
+  total_pages: number
+  results: ModerationUserItem[]
+}

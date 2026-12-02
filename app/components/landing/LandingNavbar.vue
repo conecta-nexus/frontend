@@ -19,6 +19,7 @@ const route = useRoute()
 const { isAuthenticated, accessToken, refreshToken, user, isInitializing, initSession } = useAuth()
 
 const hasAuthenticatedSession = computed(() => Boolean(accessToken.value && user.value?.id))
+const isAdminSession = computed(() => hasAuthenticatedSession.value && user.value?.role === 'ADMIN')
 
 onMounted(() => {
   if (refreshToken.value && (!accessToken.value || !user.value?.id) && !isInitializing.value) {
@@ -28,9 +29,9 @@ onMounted(() => {
 
 const navLinks = [
   { name: 'Inicio', href: '/' },
-  { name: 'Retos', href: '/#retos' },
-  { name: 'Para Empresas', href: '/#empresas' },
-  { name: 'Estudiantes UFPS', href: '/#estudiantes' },
+  { name: 'Retos', href: '/challenges' },
+  { name: 'Para Empresas', href: '/auth/register?role=company' },
+  { name: 'Estudiantes UFPS', href: '/auth/register' },
 ]
 
 const authCta = computed(() => {
@@ -74,12 +75,27 @@ const authCta = computed(() => {
         </NuxtLink>
       </div>
 
-      <!-- Right Action Controls (Auth Button + Notifications + Theme Toggle + Portal UFPS) -->
+      <!-- Right Action Controls (Catalog shortcut on compact viewports + Auth + Notifications + Theme Toggle + Portal UFPS) -->
       <div class="flex items-center gap-1.5 sm:gap-3.5 shrink-0">
+        <NuxtLink
+          to="/challenges"
+          class="lg:hidden inline-flex items-center px-3 py-2 rounded-xl bg-canvas hover:bg-pastel-coral/20 text-text-main text-xs sm:text-sm font-black border-2 border-neutral-900 dark:border-neutral-700 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500"
+        >
+          <span>Retos</span>
+        </NuxtLink>
+
+        <NuxtLink
+          v-if="isAdminSession"
+          to="/moderation"
+          class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-pastel-yellow hover:bg-amber-300 text-neutral-900 text-xs sm:text-sm font-black border-2 border-neutral-900 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500"
+        >
+          <span>Moderación</span>
+        </NuxtLink>
+
         <!-- Botón de Ingreso / Registro al Sistema -->
         <NuxtLink
           :to="authCta.href"
-          class="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-institutional-500 hover:bg-institutional-600 active:scale-95 text-white text-sm font-black border-2 border-neutral-900 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
+          class="inline-flex items-center gap-2 px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-institutional-500 hover:bg-institutional-600 active:scale-95 text-white text-xs sm:text-sm font-black border-2 border-neutral-900 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-institutional-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
         >
           <span>{{ authCta.name }}</span>
         </NuxtLink>

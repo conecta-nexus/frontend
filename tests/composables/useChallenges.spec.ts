@@ -223,7 +223,7 @@ describe('useChallenges CRUD, publish and normalized errors', () => {
     await closeChallenge('ch-1', 'Proyecto asignado internamente en la empresa.')
     expect(apiFetch).toHaveBeenLastCalledWith('/challenges/ch-1/close', {
       method: 'POST',
-      body: { reason: 'Proyecto asignado internamente en la empresa.' },
+      body: { closure_reason: 'Proyecto asignado internamente en la empresa.' },
     })
     expect(challenges.value[0]?.status).toBe('CLOSED')
 

@@ -11,5 +11,7 @@ node_modules
 .codex
 .impeccable
 dist
+.env
+.env.*
 .env.local
 .env.*.local

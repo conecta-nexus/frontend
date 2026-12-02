@@ -3,7 +3,10 @@ import type { AuthUser } from '~/types/auth'
 
 export function useApi() {
   const config = useRuntimeConfig()
-  const baseUrl = ((config.public.apiBase as string) || '/api/v1').replace(/\/$/, '')
+  const rawBaseUrl = import.meta.server && config.ssrApiBase
+    ? String(config.ssrApiBase)
+    : ((config.public.apiBase as string) || '/api/v1')
+  const baseUrl = rawBaseUrl.replace(/\/$/, '')
   const accessToken = useState<string | null>('auth_access_token', () => null)
   const user = useState<AuthUser | null>('auth_user', () => null)
   const sessionGeneration = useState<number>('auth_session_generation', () => 0)

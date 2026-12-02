@@ -2,9 +2,15 @@
 import { computed, onMounted, ref } from 'vue'
 import AuditLogTable from '~/components/moderation/AuditLogTable.vue'
 import SuspensionModal from '~/components/moderation/SuspensionModal.vue'
+import UserDirectorySection from '~/components/moderation/UserDirectorySection.vue'
 import { useAuth } from '~/composables/useAuth'
 import { useModeration } from '~/composables/useModeration'
-import type { ModerationActionType, ModerationTargetType } from '~/types/moderation'
+import type {
+  ModerationActionType,
+  ModerationTargetType,
+  ModerationUserItem,
+  ModerationUserRole,
+} from '~/types/moderation'
 import { extractApiErrorMessage } from '~/utils/errors'
 
 definePageMeta({
@@ -40,6 +46,7 @@ useHead({
 })
 
 const toast = useToast()
+const { user: currentUser } = useAuth()
 const {
   logs,
   totalCount,
@@ -50,7 +57,14 @@ const {
   loading,
   submitting,
   error,
+  users,
+  usersTotalCount,
+  usersCurrentPage,
+  usersTotalPages,
+  usersLoading,
+  usersError,
   fetchAuditLogs,
+  fetchUsers,
   suspendChallenge,
   suspendUser,
 } = useModeration()
@@ -62,11 +76,40 @@ const filterValidationError = ref<string | null>(null)
 
 const isSuspensionModalOpen = ref(false)
 const suspensionTargetType = ref<ModerationTargetType>('CHALLENGE')
+const suspensionTargetId = ref('')
+const suspensionTargetLabel = ref('')
 const suspensionServerError = ref<string | null>(null)
+
+const currentUserId = computed(() => currentUser?.value?.id ?? null)
 
 const hasActiveFilters = computed(() =>
   Boolean(selectedActionType.value || startDate.value || endDate.value),
 )
+
+async function loadUsers(
+  filters: {
+    q?: string
+    role?: ModerationUserRole | ''
+    is_active?: 'true' | 'false' | ''
+    page?: number
+  } = {},
+) {
+  try {
+    await fetchUsers?.({
+      page: filters.page ?? 1,
+      page_size: 10,
+      q: filters.q ?? '',
+      role: filters.role ?? '',
+      is_active: filters.is_active ?? '',
+    })
+  } catch {
+    // Error banner handled in UserDirectorySection
+  }
+}
+
+async function handleModalUserSearch(query: string) {
+  await loadUsers({ q: query, page: 1 })
+}
 
 async function loadLogs(page = 1) {
   filterValidationError.value = null
@@ -99,10 +142,23 @@ function clearFilters() {
   void loadLogs(1)
 }
 
-function openSuspensionModal(targetType: ModerationTargetType) {
+function openSuspensionModal(
+  targetType: ModerationTargetType,
+  initialId = '',
+  initialLabel = '',
+) {
   suspensionTargetType.value = targetType
+  suspensionTargetId.value = initialId
+  suspensionTargetLabel.value = initialLabel
   suspensionServerError.value = null
   isSuspensionModalOpen.value = true
+}
+
+function openUserSuspensionFromDirectory(targetUser: ModerationUserItem) {
+  const label = targetUser.display_name
+    ? `${targetUser.display_name} (${targetUser.email})`
+    : targetUser.email
+  openSuspensionModal('USER', targetUser.id, label)
 }
 
 async function handleSuspensionSubmit(payload: {
@@ -140,6 +196,7 @@ async function handleSuspensionSubmit(payload: {
 
 onMounted(() => {
   void loadLogs(1)
+  void loadUsers({ page: 1 })
 })
 </script>
 
@@ -202,6 +259,19 @@ onMounted(() => {
         </button>
       </div>
     </header>
+
+    <!-- Searchable User Directory for Moderation -->
+    <UserDirectorySection
+      :users="users || []"
+      :total-count="usersTotalCount || 0"
+      :current-page="usersCurrentPage || 1"
+      :total-pages="usersTotalPages || 1"
+      :loading="usersLoading || false"
+      :error="usersError ?? null"
+      :current-user-id="currentUserId"
+      @search="loadUsers"
+      @suspend="openUserSuspensionFromDirectory"
+    />
 
     <!-- Audit Log Filters -->
     <section
@@ -342,9 +412,13 @@ onMounted(() => {
     <SuspensionModal
       :is-open="isSuspensionModalOpen"
       :target-type="suspensionTargetType"
+      :initial-target-id="suspensionTargetId"
+      :initial-target-label="suspensionTargetLabel"
+      :searchable-users="users || []"
       :submitting="submitting"
       :server-error="suspensionServerError"
       @update:is-open="isSuspensionModalOpen = $event"
+      @search-users="handleModalUserSearch"
       @submit="handleSuspensionSubmit"
     />
   </main>

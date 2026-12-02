@@ -49,7 +49,17 @@ const displayName = computed(() => {
 
 const contactPerson = computed(() => {
   const value = props.contact?.contact_person
-  return typeof value === 'string' && value.trim() ? value.trim() : null
+  if (typeof value === 'string' && value.trim()) return value.trim()
+  if (
+    props.counterpartType === 'COMPANY'
+    && props.contact?.business_name
+    && typeof props.contact?.name === 'string'
+    && props.contact.name.trim()
+    && props.contact.name.trim() !== props.contact.business_name.trim()
+  ) {
+    return props.contact.name.trim()
+  }
+  return null
 })
 
 const resolvedEmail = computed(() => {

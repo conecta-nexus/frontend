@@ -62,3 +62,11 @@ export interface StudentApplicationListItem {
   created_at: string
   updated_at: string
 }
+
+export interface StudentApplicationDetail extends StudentApplicationListItem {
+  student_id: string
+  challenge_title?: string | null
+  motivation_letter: string
+  feedback_reason?: string | null
+  company_contact?: ReciprocalContactChannel | null
+}

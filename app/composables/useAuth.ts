@@ -165,6 +165,9 @@ export function useAuth() {
   async function refreshTokens(): Promise<boolean> {
     const currentRefreshToken = refreshToken.value
     if (!currentRefreshToken) return false
+    if (import.meta.server && baseUrl.startsWith('/')) {
+      return false
+    }
 
     const startEpoch = sessionGeneration.value
     if (
@@ -379,6 +382,10 @@ export function useAuth() {
   async function fetchConsent(): Promise<DataConsent | null> {
     const startEpoch = sessionGeneration.value
     const startUserId = user.value?.id ?? null
+    if (userRole.value === 'ADMIN') {
+      consent.value = null
+      return null
+    }
 
     try {
       const data = await apiFetch<DataConsent>('/profiles/consent/me')

@@ -119,7 +119,7 @@ describe('ChallengeClosureModal', () => {
     await flushPromises()
 
     expect(closeChallenge).toHaveBeenCalledWith('challenge-1', {
-      reason: 'La convocatoria ya finalizó.',
+      closure_reason: 'La convocatoria ya finalizó.',
     })
     expect(wrapper.emitted('closed')).toEqual([[closedChallenge]])
     expect(wrapper.emitted('update:isOpen')).toContainEqual([false])
