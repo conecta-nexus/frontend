@@ -110,6 +110,13 @@ function formatApplications(value: number | undefined): string {
               <p class="mt-1 text-xs font-semibold text-text-muted">
                 {{ challenge.economic_sector }}
               </p>
+              <p
+                v-if="(challenge.status === 'CLOSED' || challenge.status === 'CANCELLED') && challenge.closure_reason"
+                class="mt-1 max-w-md truncate text-xs font-medium text-institutional-700 dark:text-institutional-300"
+                :title="challenge.closure_reason"
+              >
+                Motivo: {{ challenge.closure_reason }}
+              </p>
             </td>
             <td class="whitespace-nowrap px-4 py-4 text-xs font-bold text-text-muted">
               {{ formatDate(challenge.created_at) }}
@@ -197,6 +204,12 @@ function formatApplications(value: number | undefined): string {
             </h3>
             <p class="mt-1 text-xs font-bold text-text-muted">
               Creado {{ formatDate(challenge.created_at) }}
+            </p>
+            <p
+              v-if="(challenge.status === 'CLOSED' || challenge.status === 'CANCELLED') && challenge.closure_reason"
+              class="mt-1 line-clamp-2 text-xs font-medium text-institutional-700 dark:text-institutional-300"
+            >
+              Motivo: {{ challenge.closure_reason }}
             </p>
           </div>
           <span :class="[statusConfig[challenge.status].classes, 'shrink-0 rounded-full border px-2.5 py-1 text-xs font-black']">
